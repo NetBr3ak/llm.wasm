@@ -20,12 +20,12 @@ export class Tokenizer {
     this.ranks = new Map(meta['tokenizer.ggml.merges'].map((m, i) => [m, i]))
     this.cache = new Map()
     this.utf8 = new TextEncoder()
-    // Control and user-defined tokens (<|im_end|>, <think>) print as their text, the rest as bytes.
     const type = meta['tokenizer.ggml.token_type']
     // User-defined tokens (<think>, <tool_call>) are matched inside text, as llama.cpp and HF do;
     // control tokens (<|im_end|>) never are, so typed text cannot forge a turn boundary.
     const userDefined = tokens.filter((_, i) => type[i] === 4).map(t => t.replace(/[|<>/\\[\]]/g, '\\$&'))
     this.userDefined = new RegExp(`(${userDefined.join('|')})`)
+    // Control and user-defined tokens (<|im_end|>, <think>) print as their text, the rest as bytes.
     this.bytes = tokens.map((t, i) => type[i] === 1 ? Uint8Array.from(t, c => CHAR_BYTE.get(c)) : this.utf8.encode(t))
   }
 

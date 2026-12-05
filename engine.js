@@ -9,7 +9,8 @@ const STAGE = 1 << 20 // staging bytes for repacking downloaded Q8_0 blocks
 const SPIN = 4000 // polls at a barrier before the thread sleeps
 const ROWS = 32 // matrix rows per work chunk (a multiple of 32: one FFN chunk is one Q8 block of output)
 const HEAD_ROWS = 128 // LM-head rows per work chunk
-const CTL = { GEN: 0, COUNT: 1, CMD: 2, T: 3, POS: 4, LOGITS: 5, COUNTERS: 8 }
+const CTL = { GEN: 0, COUNT: 1, CMD: 2, T: 3, POS: 4, LOGITS: 5, FAILED: 6, COUNTERS: 8 }
+const MAX_HEADER = 64 << 20 // Qwen3 0.6B needs 5.95 MB; more means a broken file
 
 export function config(meta) {
   const arch = meta['general.architecture'], key = name => meta[`${arch}.${name}`]
@@ -85,7 +86,8 @@ export async function readHeader(chunks) {
     if (length < next) continue
     const head = new Uint8Array(length)
     parts.reduce((at, p) => (head.set(p, at), at + p.length), 0)
-    try { return { gguf: parseGGUF(head), head } } catch (e) { if (!(e instanceof RangeError)) throw e }
+    // parseGGUF throws RangeError when the header runs past the bytes it got: read more and retry.
+    try { return { gguf: parseGGUF(head), head } } catch (e) { if (!(e instanceof RangeError) || length > MAX_HEADER) throw e }
     parts.splice(0, parts.length, head)
     next *= 2
   }
@@ -100,6 +102,7 @@ export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgre
       return { ...t, d, start: gguf.dataOffset + t.offset, bytes: t.type === F32 ? 4 * n : n / 32 * 34, blocks: 0 }
     })
     .sort((a, b) => a.start - b.start)
+  if (order.length !== Object.keys(p.dest).length) throw new Error('the file lacks some of the model weights')
   const stage = p.shared.stage
   let ti = 0, staged = 0, at = 0
 
@@ -149,9 +152,11 @@ export class Engine {
     this.logits = new Float32Array(buffer, p.shared.logits, p.c.vocab)
   }
 
+  // A failed helper (see fail) wakes the barrier and makes every waiting thread throw instead of hang.
   barrier() {
     if (this.threads === 1) return
     const ctl = this.ctl, gen = Atomics.load(ctl, CTL.GEN)
+    if (Atomics.load(ctl, CTL.FAILED)) throw new Error('a helper thread failed')
     if (Atomics.add(ctl, CTL.COUNT, 1) === this.threads - 1) {
       Atomics.store(ctl, CTL.COUNT, 0)
       Atomics.add(ctl, CTL.GEN, 1)
@@ -159,6 +164,13 @@ export class Engine {
       return
     }
     for (let spin = 0; Atomics.load(ctl, CTL.GEN) === gen;) if (++spin > SPIN) Atomics.wait(ctl, CTL.GEN, gen)
+    if (Atomics.load(ctl, CTL.FAILED)) throw new Error('a helper thread failed')
+  }
+
+  fail() {
+    Atomics.store(this.ctl, CTL.FAILED, 1)
+    Atomics.add(this.ctl, CTL.GEN, 1)
+    Atomics.notify(this.ctl, CTL.GEN)
   }
 
   // Chunks 0..count-1 go to whichever thread asks first: fast cores take more.
@@ -170,6 +182,7 @@ export class Engine {
 
   // Thread 0 starts a pass; the other threads run the same pass from serve().
   run(T, pos, logits) {
+    if (T < 1 || T > BATCH || pos + T > CTX) throw new RangeError(`a pass of ${T} tokens at ${pos} does not fit`)
     const ctl = this.ctl
     ctl[CTL.T] = T; ctl[CTL.POS] = pos; ctl[CTL.LOGITS] = logits ? 1 : 0
     Atomics.add(ctl, CTL.CMD, 1)
@@ -284,7 +297,7 @@ export function sample(logits, n, { temperature, topK, topP }, random) {
     const v = logits[i]
     if (top.length === topK && v <= top[topK - 1][0]) continue
     let j = top.length === topK ? topK - 1 : top.length
-    while (j > 0 && top[j - 1][0] < v) { if (j < topK) top[j] = top[j - 1]; j-- }
+    while (j > 0 && top[j - 1][0] < v) { top[j] = top[j - 1]; j-- }
     top[j] = [v, i]
   }
   const weights = top.map(([v]) => Math.exp((v - top[0][0]) / temperature))
