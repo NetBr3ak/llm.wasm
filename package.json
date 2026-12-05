@@ -1,0 +1,13 @@
+{
+  "name": "llm.wasm",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test test/",
+    "start": "node build.mjs && node serve.mjs"
+  },
+  "devDependencies": {
+    "wabt": "1.0.39"
+  }
+}
