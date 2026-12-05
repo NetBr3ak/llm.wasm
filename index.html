@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="color-scheme" content="light dark">
+<title>llm.wasm: Qwen3 0.6B in your browser</title>
+<meta name="description" content="Chat with Qwen3 0.6B running on your own processor: hand-written WebAssembly, 8-bit weights, several cores at once. Your messages stay in the page.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f0661f'/%3E%3Cpath d='M7 11l4.5 11L16 14l4.5 8L25 11' fill='none' stroke='%23181b1f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+  <h1 class="mark">llm.wasm</h1>
+  <span class="model">Qwen3 0.6B</span>
+  <label class="think"><input type="checkbox" id="think"> Think first</label>
+  <button type="button" id="clear" disabled>New chat</button>
+</header>
+<main id="scroll" tabindex="0">
+  <section id="intro">
+    <h2>A language model, running in this tab</h2>
+    <p id="pitch">Qwen3 0.6B answers on your own processor, through hand-written WebAssembly and 8-bit weights split across its cores. Nothing you type leaves the page.</p>
+    <div id="start">
+      <button type="button" id="load" disabled>Download the model (639 MB)</button>
+      <p id="note">One download. The browser keeps it, so the next visit loads from disk.</p>
+    </div>
+    <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
+    <div id="alert" role="alert" hidden></div>
+  </section>
+  <div id="log" role="log" aria-label="Conversation" aria-busy="false"></div>
+</main>
+<form id="composer" aria-label="Message">
+  <label for="input" class="hidden">Message</label>
+  <textarea id="input" rows="1" placeholder="Message Qwen3" disabled></textarea>
+  <button type="submit" id="send" disabled>Send</button>
+  <p id="status" aria-live="polite"></p>
+</form>
+</body>
+</html>
