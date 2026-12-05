@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
 <title>llm.wasm: Qwen3 0.6B in your browser</title>
-<meta name="description" content="Chat with Qwen3 0.6B running on your own processor: hand-written WebAssembly, 8-bit weights, several cores at once. Your messages stay in the page.">
+<meta name="description" content="Chat with Qwen3 0.6B running on your own processor: hand-written WebAssembly, 8-bit weights, several cores where the browser allows. Your messages stay in the page.">
+<link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
+<meta property="og:title" content="llm.wasm: Qwen3 0.6B in your browser">
+<meta property="og:description" content="Chat with Qwen3 0.6B running on your own processor: hand-written WebAssembly, 8-bit weights, several cores where the browser allows. Your messages stay in the page.">
+<meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
+<meta property="og:image:alt" content="The llm.wasm chat answering a question, with its reading and writing speed below">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","description":"Chat with Qwen3 0.6B running on your own processor: hand-written WebAssembly, 8-bit weights, several cores where the browser allows. Your messages stay in the page.","applicationCategory":"DeveloperApplication","browserRequirements":"WebAssembly relaxed SIMD and async iteration of streams: Chrome or Edge 124 or newer, Firefox 145 or newer","isAccessibleForFree":true}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f0661f'/%3E%3Cpath d='M7 11l4.5 11L16 14l4.5 8L25 11' fill='none' stroke='%23181b1f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -214,6 +223,7 @@ let context, answer, draftTimer // answer: the reply being written, see startAns
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`
 const rate = (tokens, ms) => `${(tokens / ms * 1000).toFixed(1)} tokens/s`
+const count = n => n === 1 ? '1 token' : `${n} tokens`
 
 function fail(title, text) {
   alert.replaceChildren(el('strong', `${title} `), text)
@@ -275,7 +285,7 @@ function setBusy(busy) {
 
 const stop = () => worker.postMessage({ type: 'stop' })
 // Lets the engine read the message while it is typed; Send then has only the last words left to read.
-const draft = () => worker.postMessage({ type: 'draft', messages, text: input.value.trim() })
+const draft = () => worker.postMessage({ type: 'draft', messages, text: input.value.trim(), think: think.checked })
 
 function submit() {
   if (answer?.writing) return stop()
@@ -350,7 +360,7 @@ const handlers = {
     messages.push({ role: 'assistant', text: answer.text })
     setBusy(false)
     draft() // the next turn reads this answer again (without its thinking): do it now
-    status.textContent = `Read ${prefill.tokens} tokens in ${seconds(prefill.ms)}, wrote ${decode.tokens} at ${rate(decode.tokens, decode.ms)}. Context: ${used} of ${context} tokens.`
+    status.textContent = `Read ${count(prefill.tokens)} in ${seconds(prefill.ms)}, wrote ${decode.tokens} at ${rate(decode.tokens, decode.ms)}. Context: ${used} of ${context} tokens.`
     render() // last: the status above may wrap to a second line and move the bottom
   },
 }
@@ -370,8 +380,9 @@ input.addEventListener('keydown', e => {
 })
 input.addEventListener('input', () => {
   clearTimeout(draftTimer)
-  if (!answer?.writing) draftTimer = setTimeout(draft, 300)
+  if (!answer?.writing) draftTimer = setTimeout(draft, /\s$/.test(input.value) ? 0 : 300) // a finished word reads at once
 })
+think.addEventListener('change', () => context && !answer?.writing && draft()) // the template tail depends on it
 addEventListener('keydown', e => { if (e.key === 'Escape' && answer?.writing) stop() })
 load.addEventListener('click', start)
 clear.addEventListener('click', () => {
@@ -382,15 +393,23 @@ clear.addEventListener('click', () => {
   input.focus()
 })
 
-// Threads share memory only in a cross origin isolated page (the host sends COOP and COEP); elsewhere
-// the engine runs on one. Half the cores: on the M2 a fifth thread lands on an efficiency core and
-// slows every pass.
+// Threads share memory only in a cross origin isolated page. Hosts that cannot send COOP and COEP
+// (GitHub Pages) get them from sw.js: the first visit registers it and reloads once, through it. If the
+// page is still not isolated after that, or service workers are off, the engine runs on one thread. The
+// engine starts only after that choice, so a load never begins in a page about to reload.
+// Half the cores: on the M2 a fifth thread lands on an efficiency core and slows every pass.
 const threads = crossOriginIsolated ? Math.max(1, navigator.hardwareConcurrency >> 1) : 1
 const url = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }))
-const worker = new Worker(url)
-worker.onmessage = ({ data }) => handlers[data.type](data)
-worker.onerror = e => handlers.error({ text: e.message ?? 'the engine thread did not start' })
-worker.postMessage({ type: 'hello' })
+let worker
+function boot() {
+  worker = new Worker(url)
+  worker.onmessage = ({ data }) => handlers[data.type](data)
+  worker.onerror = e => handlers.error({ text: e.message ?? 'the engine thread did not start' })
+  worker.postMessage({ type: 'hello' })
+}
+const sw = navigator.serviceWorker
+if (!crossOriginIsolated && sw && !sw.controller) sw.register('sw.js').then(() => sw.ready).then(() => location.reload(), boot)
+else boot()
 </script>
 </head>
 <body>

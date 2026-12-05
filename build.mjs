@@ -1,7 +1,8 @@
-// Builds dist/index.html, the whole app in one file: the page with its CSS and script minified, and
-// the engine thread bundled with llm.wasm inside (base64). Also writes llm.wasm for the Node tests.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { brotliCompressSync } from 'node:zlib'
+// Builds dist/: index.html, the whole app in one file (the page with its CSS and script minified, and
+// the engine thread bundled with llm.wasm inside, in base64), and sw.js, which adds the isolation
+// headers where the host cannot. Also writes llm.wasm for the Node tests.
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { build, transform } from 'esbuild'
 import initWabt from 'wabt'
 
@@ -32,7 +33,12 @@ const html = page.replace(/>\s+</g, '><')
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => `<script type="module">${js}</script>`)
   .replace('<script type="text/plain" id="engine"></script>', () => `<script type="text/plain" id="engine">${engine.text.trim()}</script>`)
 
+const sw = (await transform(readFileSync('sw.js', 'utf8'), { loader: 'js', minify: true })).code
+
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/index.html', html)
+writeFileSync('dist/sw.js', sw)
+copyFileSync('og.png', 'dist/og.png') // the link preview image, never loaded by the page
+writeFileSync('dist/.nojekyll', '') // GitHub Pages serves the files as they are
 const kb = bytes => `${(bytes / 1024).toFixed(1)} KB`
-console.log(`llm.wasm ${wasm.length} bytes; dist/index.html ${kb(html.length)}, ${kb(brotliCompressSync(html).length)} with Brotli`)
+console.log(`llm.wasm ${wasm.length} bytes; dist/index.html ${kb(html.length)}, ${kb(gzipSync(html, { level: 9 }).length)} with gzip; dist/sw.js ${sw.length} bytes`)

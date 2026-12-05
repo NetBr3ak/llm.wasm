@@ -4,19 +4,24 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Script } from 'node:vm'
-import { brotliCompressSync } from 'node:zlib'
+import { gzipSync } from 'node:zlib'
 
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
 const MODEL = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
 
-test('the page fits 14 KB with Brotli, the first flight of a new connection', () => {
-  assert.ok(brotliCompressSync(html).length <= 14 * 1024)
+// GitHub Pages sends gzip even when Brotli is accepted (curl on netbr3ak.github.io, 2026-12-05).
+test('the page fits 14 KB with gzip, the first flight of a new connection', () => {
+  assert.ok(gzipSync(html, { level: 9 }).length <= 14 * 1024)
 })
 
+// Canonical, Open Graph and JSON-LD name URLs for crawlers (link previews and search); a
+// browser fetches none of them.
 test('the page loads nothing but the model', () => {
-  assert.doesNotMatch(html, /\s(src|href)="(?!data:)/)
+  assert.doesNotMatch(html, /\ssrc="/)
+  assert.deepEqual(html.match(/<link [^>]*>/g).filter(link => !/href="data:|rel="canonical"/.test(link)), [])
   const urls = new Set(html.match(/https?:\/\/[^\s'"`)]+/g))
-  assert.deepEqual([...urls].sort(), [MODEL, 'http://www.w3.org/2000/svg'].sort())
+  const site = 'https://netbr3ak.github.io/llm.wasm/'
+  assert.deepEqual([...urls].sort(), [MODEL, site, `${site}og.png`, 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
 })
 
 test('the engine script holds llm.wasm and parses', () => {

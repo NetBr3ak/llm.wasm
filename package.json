@@ -5,7 +5,8 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "node build.mjs && node --test test/",
-    "start": "node build.mjs && node serve.mjs"
+    "start": "node build.mjs && node serve.mjs",
+    "deploy": "test -z \"$(git status --porcelain)\" && npm test && cd dist && rm -rf .git && git init -q -b gh-pages && git add -A && git commit -qm \"chore(pages): wdrożenie $(git -C .. rev-parse --short HEAD)\" && git push -qf \"$(git -C .. remote get-url origin)\" gh-pages && rm -rf .git"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
