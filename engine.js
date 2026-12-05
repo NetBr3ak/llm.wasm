@@ -91,7 +91,7 @@ export async function readHeader(chunks) {
   }
 }
 
-// Streams tensor bytes into place: F32 copied, Q8_0 repacked into codes and f32 scales.
+// Streams tensor bytes into place: F32 copied, Q8_0 repacked into codes and f16 scales.
 export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgress) {
   const u8 = new Uint8Array(buffer)
   const order = Object.entries(gguf.tensors)
