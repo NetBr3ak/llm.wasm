@@ -117,10 +117,10 @@ async function chat(messages, think) {
   postMessage({ type: 'done', prefill: { tokens: done - reuse, ms: t1 - t0 }, decode: { tokens: n, ms: performance.now() - t1 }, context: kvIds.length })
 }
 
-// Reads the history and the message being typed into the cache, so Send has only the last words left.
-// No logits: nothing is sampled before Send.
-async function draft(messages, text, seq) {
-  const ids = [...history(messages), special.start, ...tokenizer.encode(`user\n${text}`)]
+// Reads the whole prompt Send would make (history, the message being typed, the template tail) into the
+// cache, so Send has only its last token left. No logits: nothing is sampled before Send.
+async function draft(messages, text, think, seq) {
+  const ids = prompt([...messages, { role: 'user', text }], think)
   if (ids.length > CTX / 2) return
   await prefill(ids, sharedPrefix(ids, ids.length), false, () => seq !== draftSeq || chatsWaiting > 0)
 }
@@ -134,7 +134,7 @@ async function lead(data) {
     if (data.type === 'hello') postMessage({ type: 'hello', ok: supported(), cached: Boolean(await (await openCache())?.match(MODEL)) })
     if (data.type === 'load') await load(data.threads, data.url)
     if (data.type === 'chat') { chatsWaiting--; await chat(data.messages, data.think) }
-    if (data.type === 'draft' && data.seq === draftSeq) await draft(data.messages, data.text, data.seq)
+    if (data.type === 'draft' && data.seq === draftSeq) await draft(data.messages, data.text, data.think, data.seq)
   } catch (e) {
     broken = true // a pass may have stopped half way: the cache and the other threads are not safe to use
     postMessage({ type: 'error', text: e.message })
