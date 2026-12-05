@@ -1,0 +1,297 @@
+// Qwen3 forward pass over the wasm kernels. Every thread runs the same code on one shared memory
+// (SPMD): matrix rows and attention heads are handed out in chunks through atomic counters, and
+// the threads meet at a barrier between dependent steps (5 per layer).
+import { parseGGUF, Q8_0, F32 } from './gguf.js'
+
+export const BATCH = 32 // prompt tokens per forward pass
+export const CTX = 4096 // context window, in tokens
+const STAGE = 1 << 20 // staging bytes for repacking downloaded Q8_0 blocks
+const SPIN = 4000 // polls at a barrier before the thread sleeps
+const ROWS = 32 // matrix rows per work chunk (a multiple of 32: one FFN chunk is one Q8 block of output)
+const HEAD_ROWS = 128 // LM-head rows per work chunk
+const CTL = { GEN: 0, COUNT: 1, CMD: 2, T: 3, POS: 4, LOGITS: 5, COUNTERS: 8 }
+
+export function config(meta) {
+  const arch = meta['general.architecture'], key = name => meta[`${arch}.${name}`]
+  if (arch !== 'qwen3') throw new Error(`architecture ${arch} is not supported, qwen3 is`)
+  const c = {
+    dim: key('embedding_length'), hidden: key('feed_forward_length'), layers: key('block_count'),
+    heads: key('attention.head_count'), kvHeads: key('attention.head_count_kv'), headDim: key('attention.key_length'),
+    eps: key('attention.layer_norm_rms_epsilon'), theta: key('rope.freq_base'), vocab: meta['tokenizer.ggml.tokens'].length,
+  }
+  if (c.headDim !== 128) throw new Error('the rope and wsum kernels assume 128-value heads')
+  return c
+}
+
+// Byte offsets of every buffer in the shared memory, and where each GGUF tensor lands.
+export function plan(gguf, threads) {
+  const c = config(gguf.meta)
+  let top = 64
+  const alloc = bytes => { const at = top; top += Math.ceil(bytes / 64) * 64; return at }
+  const f32 = n => alloc(4 * n)
+  const q8 = (rows, cols) => ({ rows, cols, q: alloc(rows * cols), s: alloc(rows * cols / 16) })
+  const act = (rows, cols) => ({ a: alloc(rows * cols), m: alloc(rows * cols), s: alloc(rows * cols / 16) })
+  const qRows = c.heads * c.headDim, kvRows = c.kvHeads * c.headDim
+
+  const layers = Array.from({ length: c.layers }, (_, l) => ({
+    kvSlot: l * c.kvHeads, attnNorm: f32(c.dim), ffnNorm: f32(c.dim), qNorm: f32(c.headDim), kNorm: f32(c.headDim),
+    qkv: q8(qRows + 2 * kvRows, c.dim), o: q8(c.dim, qRows),
+    gate: q8(c.hidden, c.dim), up: q8(c.hidden, c.dim), down: q8(c.dim, c.hidden),
+  }))
+  const embed = q8(c.vocab, c.dim), outNorm = f32(c.dim)
+
+  const vec = (at, n) => ({ q: at, rows: 1, cols: n }) // an F32 tensor
+  const slice = (m, row, rows) => ({ q: m.q + row * m.cols, s: m.s + row * m.cols / 16, rows, cols: m.cols })
+  const dest = { 'token_embd.weight': embed, 'output_norm.weight': vec(outNorm, c.dim) }
+  layers.forEach((w, l) => Object.assign(dest, {
+    [`blk.${l}.attn_norm.weight`]: vec(w.attnNorm, c.dim), [`blk.${l}.ffn_norm.weight`]: vec(w.ffnNorm, c.dim),
+    [`blk.${l}.attn_q_norm.weight`]: vec(w.qNorm, c.headDim), [`blk.${l}.attn_k_norm.weight`]: vec(w.kNorm, c.headDim),
+    [`blk.${l}.attn_q.weight`]: slice(w.qkv, 0, qRows), [`blk.${l}.attn_k.weight`]: slice(w.qkv, qRows, kvRows),
+    [`blk.${l}.attn_v.weight`]: slice(w.qkv, qRows + kvRows, kvRows), [`blk.${l}.attn_output.weight`]: w.o,
+    [`blk.${l}.ffn_gate.weight`]: w.gate, [`blk.${l}.ffn_up.weight`]: w.up, [`blk.${l}.ffn_down.weight`]: w.down,
+  }))
+  for (const [name, t] of Object.entries(gguf.tensors)) {
+    const d = dest[name]
+    if (!d) throw new Error(`unexpected tensor ${name} (untied output heads are not supported)`)
+    const [cols, rows = 1] = t.dims
+    if (cols !== d.cols || rows !== d.rows) throw new Error(`${name}: shape ${t.dims} differs from the config`)
+    if (t.type !== (d.s === undefined ? F32 : Q8_0)) throw new Error(`${name}: Q8_0 weights and F32 norms expected`)
+  }
+
+  // KV cache: per layer and KV head, CTX rows of 128 int8 codes plus 4 block scales.
+  const slots = c.layers * c.kvHeads * CTX
+  const kv = { kq: alloc(slots * c.headDim), ks: alloc(slots * c.headDim / 16), vq: alloc(slots * c.headDim), vs: alloc(slots * c.headDim / 16) }
+  const rope = f32(CTX * c.headDim) // per position: 64 cosines, then 64 sines
+  const shared = {
+    h: f32(BATCH * c.dim), qkv: f32(BATCH * (qRows + 2 * kvRows)), att: act(BATCH, qRows), ffn: act(BATCH, c.hidden),
+    logits: f32(c.vocab), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL.COUNTERS + 2 + 5 * c.layers)), stage: alloc(STAGE + 34),
+  }
+  const local = Array.from({ length: threads }, () => ({
+    x: act(BATCH, c.dim), norm: f32(c.dim), tmp: f32(Math.max(ROWS, HEAD_ROWS)), gate: f32(ROWS), up: f32(ROWS),
+    q: act(1, c.headDim), scores: f32(CTX), head: f32(c.headDim),
+  }))
+  return { c, layers, embed, outNorm, dest, kv, rope, shared, local, threads, pages: Math.ceil(top / 65536) }
+}
+
+// Reads the GGUF header from a stream of byte chunks; returns it with the bytes already read.
+export async function readHeader(chunks) {
+  const parts = []
+  let length = 0, next = 1 << 20
+  for (;;) {
+    const { value, done } = await chunks.next()
+    if (done) throw new Error('the file ends inside the GGUF header')
+    parts.push(value)
+    length += value.length
+    if (length < next) continue
+    const head = new Uint8Array(length)
+    parts.reduce((at, p) => (head.set(p, at), at + p.length), 0)
+    try { return { gguf: parseGGUF(head), head } } catch (e) { if (!(e instanceof RangeError)) throw e }
+    parts.splice(0, parts.length, head)
+    next *= 2
+  }
+}
+
+// Streams tensor bytes into place: F32 copied, Q8_0 repacked into codes and f32 scales.
+export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgress) {
+  const u8 = new Uint8Array(buffer)
+  const order = Object.entries(gguf.tensors)
+    .map(([name, t]) => {
+      const d = p.dest[name], n = d.rows * d.cols
+      return { ...t, d, start: gguf.dataOffset + t.offset, bytes: t.type === F32 ? 4 * n : n / 32 * 34, blocks: 0 }
+    })
+    .sort((a, b) => a.start - b.start)
+  const stage = p.shared.stage
+  let ti = 0, staged = 0, at = 0
+
+  const consume = chunk => {
+    for (let i = 0; i < chunk.length && ti < order.length;) {
+      const t = order[ti], pos = at + i
+      if (pos < t.start) { i += Math.min(t.start - pos, chunk.length - i); continue } // alignment padding
+      const n = Math.min(t.start + t.bytes - pos, chunk.length - i)
+      if (t.type === F32) u8.set(chunk.subarray(i, i + n), t.d.q + pos - t.start)
+      else for (let j = i; j < i + n;) {
+        const take = Math.min(STAGE - staged, i + n - j)
+        u8.set(chunk.subarray(j, j + take), stage + staged)
+        staged += take
+        j += take
+        const blocks = Math.floor(staged / 34)
+        k.repack_q8(stage, blocks, t.d.q + 32 * t.blocks, t.d.s + 2 * t.blocks)
+        t.blocks += blocks
+        u8.copyWithin(stage, stage + 34 * blocks, stage + staged)
+        staged -= 34 * blocks
+      }
+      i += n
+      if (pos + n === t.start + t.bytes) ti++
+    }
+    at += chunk.length
+    onProgress(at)
+  }
+  consume(head)
+  for await (const chunk of chunks) consume(chunk)
+  if (ti < order.length) throw new Error('the download ended before the last tensor')
+}
+
+// RoPE table: angle = pos * theta^(-2i/128), computed in double precision.
+export function fillRope(p, buffer) {
+  const f = new Float32Array(buffer, p.rope, CTX * 128), half = 64
+  for (let pos = 0; pos < CTX; pos++) for (let i = 0; i < half; i++) {
+    const angle = pos * p.c.theta ** (-2 * i / 128)
+    f[pos * 128 + i] = Math.cos(angle)
+    f[pos * 128 + half + i] = Math.sin(angle)
+  }
+}
+
+export class Engine {
+  constructor(k, buffer, p, tid) {
+    Object.assign(this, { k, p, tid, threads: p.threads, local: p.local[tid] })
+    this.ctl = new Int32Array(buffer, p.shared.ctl, CTL.COUNTERS + 2 + 5 * p.c.layers)
+    this.tokens = new Int32Array(buffer, p.shared.tokens, BATCH)
+    this.logits = new Float32Array(buffer, p.shared.logits, p.c.vocab)
+  }
+
+  barrier() {
+    if (this.threads === 1) return
+    const ctl = this.ctl, gen = Atomics.load(ctl, CTL.GEN)
+    if (Atomics.add(ctl, CTL.COUNT, 1) === this.threads - 1) {
+      Atomics.store(ctl, CTL.COUNT, 0)
+      Atomics.add(ctl, CTL.GEN, 1)
+      Atomics.notify(ctl, CTL.GEN)
+      return
+    }
+    for (let spin = 0; Atomics.load(ctl, CTL.GEN) === gen;) if (++spin > SPIN) Atomics.wait(ctl, CTL.GEN, gen)
+  }
+
+  // Chunks 0..count-1 go to whichever thread asks first: fast cores take more.
+  parallel(count, work) {
+    const at = CTL.COUNTERS + this.op++
+    for (let i; (i = Atomics.add(this.ctl, at, 1)) < count;) work(i)
+    this.barrier()
+  }
+
+  // Thread 0 starts a pass; the other threads run the same pass from serve().
+  run(T, pos, logits) {
+    const ctl = this.ctl
+    ctl[CTL.T] = T; ctl[CTL.POS] = pos; ctl[CTL.LOGITS] = logits ? 1 : 0
+    Atomics.add(ctl, CTL.CMD, 1)
+    Atomics.notify(ctl, CTL.CMD)
+    this.forward(T, pos, logits)
+    ctl.fill(0, CTL.COUNTERS) // every thread is past the last barrier
+  }
+
+  serve() {
+    const ctl = this.ctl
+    for (let seen = 0; ; seen++) {
+      for (let spin = 0; Atomics.load(ctl, CTL.CMD) === seen;) if (++spin > SPIN) Atomics.wait(ctl, CTL.CMD, seen)
+      this.forward(ctl[CTL.T], ctl[CTL.POS], ctl[CTL.LOGITS] === 1)
+    }
+  }
+
+  forward(T, pos, logits) {
+    const { k, p, local, tokens } = this, { c, shared } = p
+    const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim
+    this.op = 0
+    this.parallel(T, t => k.dequant(p.embed.q + tokens[t] * c.dim, p.embed.s + tokens[t] * c.dim / 16, c.dim, shared.h + 4 * t * c.dim))
+    for (const w of p.layers) {
+      this.normQuant(0, T, w.attnNorm)
+      this.parallel(qkvRows / ROWS, i => {
+        for (let t = 0; t < T; t++) this.matmul(w.qkv, i * ROWS, ROWS, local.x, t, shared.qkv + 4 * (t * qkvRows + i * ROWS))
+      })
+      this.parallel(c.kvHeads, h => this.attention(w, h, T, pos))
+      this.parallel(c.dim / ROWS, i => {
+        for (let t = 0; t < T; t++) {
+          this.matmul(w.o, i * ROWS, ROWS, shared.att, t, local.tmp)
+          k.add(shared.h + 4 * (t * c.dim + i * ROWS), local.tmp, ROWS)
+        }
+      })
+      this.normQuant(0, T, w.ffnNorm)
+      this.parallel(c.hidden / ROWS, i => {
+        for (let t = 0; t < T; t++) {
+          this.matmul(w.gate, i * ROWS, ROWS, local.x, t, local.gate)
+          this.matmul(w.up, i * ROWS, ROWS, local.x, t, local.up)
+          k.swiglu(local.gate, local.up, ROWS, local.gate)
+          const at = t * c.hidden + i * ROWS
+          k.quant_act(local.gate, ROWS, shared.ffn.a + at, shared.ffn.m + at, shared.ffn.s + at / 16)
+        }
+      })
+      this.parallel(c.dim / ROWS, i => {
+        for (let t = 0; t < T; t++) {
+          this.matmul(w.down, i * ROWS, ROWS, shared.ffn, t, local.tmp)
+          k.add(shared.h + 4 * (t * c.dim + i * ROWS), local.tmp, ROWS)
+        }
+      })
+    }
+    if (!logits) return
+    this.normQuant(T - 1, T, p.outNorm)
+    this.parallel(c.vocab / HEAD_ROWS, i => this.matmul(p.embed, i * HEAD_ROWS, HEAD_ROWS, local.x, T - 1, shared.logits + 4 * i * HEAD_ROWS))
+  }
+
+  // Thread-private RMSNorm and Q8 of the residual: every thread does it, so no barrier is needed.
+  normQuant(from, T, g) {
+    const { k, p: { c, shared }, local } = this
+    for (let t = from; t < T; t++) {
+      k.rmsnorm(shared.h + 4 * t * c.dim, g, c.dim, c.eps, local.norm)
+      k.quant_act(local.norm, c.dim, local.x.a + t * c.dim, local.x.m + t * c.dim, local.x.s + t * c.dim / 16)
+    }
+  }
+
+  // rows [row, row+rows) of weight matrix m times activation t of x (cols = m.cols).
+  matmul(m, row, rows, x, t, out) {
+    const n = m.cols
+    this.k.matmul(m.q + row * n, m.s + row * n / 16, rows, n, x.a + t * n, x.m + t * n, x.s + t * n / 16, out)
+  }
+
+  // One KV head: store K and V for the T new positions, then attend for its query heads.
+  attention(w, h, T, pos) {
+    const { k, p: { c, kv, rope, shared }, local } = this
+    const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim, hd = c.headDim
+    const slot = w.kvSlot + h
+    const kq = kv.kq + slot * CTX * hd, ks = kv.ks + slot * CTX * hd / 16, vq = kv.vq + slot * CTX * hd, vs = kv.vs + slot * CTX * hd / 16
+    for (let t = 0; t < T; t++) {
+      const at = pos + t, row = shared.qkv + 4 * t * qkvRows
+      const key = row + 4 * (qRows + h * hd), value = key + 4 * c.kvHeads * hd
+      k.rmsnorm(key, w.kNorm, hd, c.eps, key)
+      k.rope(key, rope + 4 * at * hd)
+      k.hadamard(key)
+      k.quant(key, hd, kq + at * hd, ks + at * hd / 16)
+      k.hadamard(value)
+      k.quant(value, hd, vq + at * hd, vs + at * hd / 16)
+    }
+    const group = c.heads / c.kvHeads, scale = 1 / Math.sqrt(hd)
+    for (let t = 0; t < T; t++) for (let qh = h * group; qh < (h + 1) * group; qh++) {
+      const at = pos + t, query = shared.qkv + 4 * (t * qkvRows + qh * hd), out = t * qRows + qh * hd
+      k.rmsnorm(query, w.qNorm, hd, c.eps, query)
+      k.rope(query, rope + 4 * at * hd)
+      k.hadamard(query)
+      k.quant_act(query, hd, local.q.a, local.q.m, local.q.s)
+      k.matmul(kq, ks, at + 1, hd, local.q.a, local.q.m, local.q.s, local.scores)
+      k.softmax(local.scores, at + 1, scale)
+      k.wsum(vq, vs, at + 1, local.scores, local.head)
+      k.hadamard(local.head)
+      k.quant_act(local.head, hd, shared.att.a + out, shared.att.m + out, shared.att.s + out / 16)
+    }
+  }
+}
+
+// Picks the next token: greedy at temperature 0, else top-k, then top-p, then a weighted draw.
+export function sample(logits, n, { temperature, topK, topP }, random) {
+  if (!temperature) {
+    let best = 0
+    for (let i = 1; i < n; i++) if (logits[i] > logits[best]) best = i
+    return best
+  }
+  const top = [] // [logit, id], best first
+  for (let i = 0; i < n; i++) {
+    const v = logits[i]
+    if (top.length === topK && v <= top[topK - 1][0]) continue
+    let j = top.length === topK ? topK - 1 : top.length
+    while (j > 0 && top[j - 1][0] < v) { if (j < topK) top[j] = top[j - 1]; j-- }
+    top[j] = [v, i]
+  }
+  const weights = top.map(([v]) => Math.exp((v - top[0][0]) / temperature))
+  const total = weights.reduce((a, b) => a + b)
+  let kept = 0, mass = 0
+  while (kept < weights.length && mass < topP * total) mass += weights[kept++]
+  let r = random() * mass
+  for (let i = 0; i < kept; i++) if ((r -= weights[i]) <= 0) return top[i][1]
+  return top[kept - 1][1]
+}
