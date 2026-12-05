@@ -1,23 +1,14 @@
-// Static dev server. COOP and COEP make the page cross-origin isolated: shared wasm memory needs it.
+// Dev server for dist/index.html. COOP and COEP make the page cross origin isolated, so the engine can
+// share its memory with more threads. PLAIN=1 leaves them out, like a host that cannot set headers
+// (GitHub Pages): the engine then runs on one thread.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
-import { extname, join, normalize } from 'node:path'
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.svg': 'image/svg+xml' }
 const port = +(process.env.PORT ?? 8080)
+const isolation = process.env.PLAIN ? {} : { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }
 
 createServer(async (req, res) => {
-  const path = normalize(new URL(req.url, 'http://x').pathname) // URL resolves dot segments, %2e too
-  const file = join(import.meta.dirname, path.endsWith('/') ? `${path}index.html` : path)
-  try {
-    const body = await readFile(file)
-    res.writeHead(200, {
-      'content-type': TYPES[extname(file)] ?? 'application/octet-stream',
-      'cross-origin-opener-policy': 'same-origin',
-      'cross-origin-embedder-policy': 'require-corp',
-    })
-    res.end(body)
-  } catch {
-    res.writeHead(404).end()
-  }
+  if (!['/', '/index.html'].includes(new URL(req.url, 'http://x').pathname)) return res.writeHead(404).end()
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...isolation })
+  res.end(await readFile(new URL('dist/index.html', import.meta.url)))
 }).listen(port, '127.0.0.1', () => console.log(`http://127.0.0.1:${port}/`))
