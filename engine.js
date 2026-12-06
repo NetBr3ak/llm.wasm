@@ -389,3 +389,17 @@ export function sample(logits, n, { temperature, topK, topP }, random) {
   for (let i = 0; i < kept; i++) if ((r -= weights[i]) <= 0) return top.ids[i]
   return top.ids[kept - 1]
 }
+
+// DRY (p-e-w, text-generation-webui #5677, with the values its author recommends): a token that would make the end of
+// said repeat an earlier run of it for n >= 2 tokens loses 0.8 * 1.75^(n - 2) of its logit. Returns the loss by token id.
+// Unlike llama.cpp's DRY it has no sequence breakers and reads all of said. A run may cross the -1 after an answer, so
+// an answer that opens like an earlier one, after the same ending, loses from its first token. A run stops at said[-1].
+export function repeats(said) {
+  const last = said.length - 1, loss = []
+  for (let i = 0; i < last; i++) {
+    let n = 0
+    while (said[i - n] === said[last - n]) n++
+    if (n > 1) loss[said[i + 1]] = Math.max(loss[said[i + 1]] ?? 0, 0.8 * 1.75 ** (n - 2))
+  }
+  return loss
+}

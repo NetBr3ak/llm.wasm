@@ -2,7 +2,7 @@
 // the Cache API), runs thread 0 and turns chat turns into tokens. In a cross origin isolated page the
 // leader starts more copies of this script as helpers, which only run forward passes over the shared
 // memory. build.mjs bundles it into the page and defines WASM (llm.wasm, deflated, in base64).
-import { readHeader, plan, loadWeights, fillRope, Engine, sample, BATCH, CTX, LOGITS } from './engine.js'
+import { readHeader, plan, loadWeights, fillRope, Engine, sample, repeats, BATCH, CTX, LOGITS } from './engine.js'
 import { Tokenizer } from './tokenizer.js'
 import { prompt } from './chat.js'
 
@@ -100,6 +100,8 @@ async function chat(messages, think) {
   while (ids.length > CTX / 2 && messages[keep] !== question) ids = prompt(tokenizer, messages = messages.toSpliced(keep, 1), think)
   if (ids.length >= CTX) return void postMessage({ type: 'refused', text: `This message is ${ids.length} tokens long and the context holds ${CTX}. Shorten it and send it again.` })
   const reuse = sharedPrefix(ids, ids.length - 1) // the last id must run for its logits
+  // The earlier answers and this one: MiniCPM5 copies its earlier answers word for word unless repeats() holds it back.
+  const said = messages.flatMap(m => m.role === 'assistant' ? [...tokenizer.encode(m.text), -1] : [])
   const blocked = messages.some(m => m.role === 'user' && CJK.test(m.text)) ? [] : cjk
   const t0 = performance.now()
   const done = await prefill(ids, reuse, LOGITS.TOP, () => stopped)
@@ -108,10 +110,14 @@ async function chat(messages, think) {
   if (think) postMessage({ type: 'token', text: '<think>\n' }) // in the prompt, so the answer reads as the model wrote it
   let n = 0
   while (done === ids.length && kvIds.length < CTX && !stopped) {
-    const top = engine.top(), logits = top.logits.map((logit, j) => blocked[top.ids[j]] ? -Infinity : logit)
+    // No penalty while thinking (never measured, and the answer restates its draft) or with tools: answers name them
+    // again, and held back, the model called the wrong tool in 4 of 25 turns (bench/tools-repeats.mjs).
+    const top = engine.top(), loss = think || messages[0].text.includes('<tools>') ? [] : repeats(said)
+    const logits = top.logits.map((logit, j) => blocked[top.ids[j]] ? -Infinity : logit - (loss[top.ids[j]] ?? 0))
     const id = top.ids[sample(logits, logits.length, sampling, Math.random)]
     if (ends.includes(id)) break
     n++
+    said.push(id)
     postMessage({ type: 'token', text: decoder.decode(tokenizer.bytes[id], { stream: true }) })
     engine.tokens[0] = id
     engine.run(1, kvIds.length, LOGITS.TOP)
