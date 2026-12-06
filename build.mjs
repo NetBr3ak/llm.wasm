@@ -2,7 +2,7 @@
 // the engine thread bundled with llm.wasm inside, in base64), and sw.js, which adds the isolation
 // headers where the host cannot. Also writes llm.wasm for the Node tests.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { deflateRawSync, gzipSync } from 'node:zlib'
 import { build, transform } from 'esbuild'
 import initWabt from 'wabt'
 
@@ -20,7 +20,8 @@ writeFileSync('llm.wasm', wasm)
 
 const [engine] = (await build({
   entryPoints: ['worker.js'], bundle: true, format: 'iife', minify: true, write: false,
-  define: { WASM: JSON.stringify(Buffer.from(wasm).toString('base64')) },
+  // Deflated first: in plain base64 gzip finds little of the wasm's repetition (the page was 638 bytes larger).
+  define: { WASM: JSON.stringify(deflateRawSync(wasm, { level: 9 }).toString('base64')) },
 })).outputFiles
 if (/<\/script|<!--/i.test(engine.text)) throw new Error('the engine bundle would end its script element early')
 

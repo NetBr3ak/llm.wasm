@@ -9,8 +9,13 @@ const STAGE = 1 << 20 // staging bytes for repacking downloaded Q8_0 blocks
 const SPIN = 4000 // polls at a barrier before the thread sleeps
 const ROWS = 32 // matrix rows per work chunk (a multiple of 32: one FFN chunk is one Q8 block of output)
 const HEAD_ROWS = 128 // LM-head rows per work chunk
+// Candidate rows the approximate head passes to the exact one. Over 500 positions of English and Polish
+// text the exact top 20 ranked at most 44th by the approximate head (2026-12-05), so 128 leaves a margin.
+const TOP = 128
 const CTL = { GEN: 0, COUNT: 1, CMD: 2, T: 3, POS: 4, LOGITS: 5, FAILED: 6, COUNTERS: 8 }
 const MAX_HEADER = 64 << 20 // Qwen3 0.6B needs 5.95 MB; more means a broken file
+// What a pass computes for its last token: nothing, every logit exactly, or TOP candidates (see top()).
+export const LOGITS = { NONE: 0, ALL: 1, TOP: 2 }
 
 export function config(meta) {
   const arch = meta['general.architecture'], key = name => meta[`${arch}.${name}`]
@@ -39,7 +44,9 @@ export function plan(gguf, threads) {
     qkv: q8(qRows + 2 * kvRows, c.dim), o: q8(c.dim, qRows),
     gate: q8(c.hidden, c.dim), up: q8(c.hidden, c.dim), down: q8(c.dim, c.hidden),
   }))
-  const embed = q8(c.vocab, c.dim), outNorm = f32(c.dim)
+  // The tied embedding and head in two nibble planes (repack_split in llm.wat): no copy for the fast head.
+  const embed = { rows: c.vocab, cols: c.dim, hi: alloc(c.vocab * c.dim / 2), lo: alloc(c.vocab * c.dim / 2), s: alloc(c.vocab * c.dim / 16) }
+  const outNorm = f32(c.dim)
 
   const vec = (at, n) => ({ q: at, rows: 1, cols: n }) // an F32 tensor
   const slice = (m, row, rows) => ({ q: m.q + row * m.cols, s: m.s + row * m.cols / 16, rows, cols: m.cols })
@@ -65,11 +72,12 @@ export function plan(gguf, threads) {
   const rope = f32(CTX * c.headDim) // per position: 64 cosines, then 64 sines
   const shared = {
     h: f32(BATCH * c.dim), qkv: f32(BATCH * (qRows + 2 * kvRows)), att: act(BATCH, qRows), ffn: act(BATCH, c.hidden),
-    logits: f32(c.vocab), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL.COUNTERS + 2 + 5 * c.layers)), stage: alloc(STAGE + 34),
+    logits: f32(c.vocab), maxima: f32(c.vocab / HEAD_ROWS), top: f32(TOP), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL.COUNTERS + 2 + 5 * c.layers)), stage: alloc(STAGE + 34),
   }
   const local = Array.from({ length: threads }, () => ({
     x: act(BATCH, c.dim), norm: f32(c.dim), tmp: f32(Math.max(ROWS, HEAD_ROWS)), gate: f32(ROWS), up: f32(ROWS),
-    q: act(1, c.headDim), scores: f32(CTX), head: f32(c.headDim),
+    q: act(1, c.headDim), scores: f32(CTX), head: f32(c.headDim), rows: alloc(HEAD_ROWS * c.dim),
+    signed: { q: alloc(c.dim), s: alloc(c.dim / 16), sums: alloc(c.dim / 8) }, // the input of matmul_hi
   }))
   return { c, layers, embed, outNorm, dest, kv, rope, shared, local, threads, pages: Math.ceil(top / 65536) }
 }
@@ -118,7 +126,8 @@ export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgre
         staged += take
         j += take
         const blocks = Math.floor(staged / 34)
-        k.repack_q8(stage, blocks, t.d.q + 32 * t.blocks, t.d.s + 2 * t.blocks)
+        if (t.d.hi === undefined) k.repack_q8(stage, blocks, t.d.q + 32 * t.blocks, t.d.s + 2 * t.blocks)
+        else k.repack_split(stage, blocks, t.d.hi + 16 * t.blocks, t.d.lo + 16 * t.blocks, t.d.s + 2 * t.blocks)
         t.blocks += blocks
         u8.copyWithin(stage, stage + 34 * blocks, stage + staged)
         staged -= 34 * blocks
@@ -150,6 +159,9 @@ export class Engine {
     this.ctl = new Int32Array(buffer, p.shared.ctl, CTL.COUNTERS + 2 + 5 * p.c.layers)
     this.tokens = new Int32Array(buffer, p.shared.tokens, BATCH)
     this.logits = new Float32Array(buffer, p.shared.logits, p.c.vocab)
+    this.maxima = new Float32Array(buffer, p.shared.maxima, p.c.vocab / HEAD_ROWS)
+    this.chunks = new Best(TOP)
+    this.rows = new Best(TOP)
   }
 
   // A failed helper (see fail) wakes the barrier and makes every waiting thread throw instead of hang.
@@ -181,13 +193,14 @@ export class Engine {
   }
 
   // Thread 0 starts a pass; the other threads run the same pass from serve().
+  // logits: a LOGITS value; false and true mean NONE and ALL.
   run(T, pos, logits) {
     if (T < 1 || T > BATCH || pos + T > CTX) throw new RangeError(`a pass of ${T} tokens at ${pos} does not fit`)
     const ctl = this.ctl
-    ctl[CTL.T] = T; ctl[CTL.POS] = pos; ctl[CTL.LOGITS] = logits ? 1 : 0
+    ctl[CTL.T] = T; ctl[CTL.POS] = pos; ctl[CTL.LOGITS] = Number(logits)
     Atomics.add(ctl, CTL.CMD, 1)
     Atomics.notify(ctl, CTL.CMD)
-    this.forward(T, pos, logits)
+    this.forward(T, pos, ctl[CTL.LOGITS])
     ctl.fill(0, CTL.COUNTERS) // every thread is past the last barrier
   }
 
@@ -195,7 +208,7 @@ export class Engine {
     const ctl = this.ctl
     for (let seen = 0; ; seen++) {
       for (let spin = 0; Atomics.load(ctl, CTL.CMD) === seen;) if (++spin > SPIN) Atomics.wait(ctl, CTL.CMD, seen)
-      this.forward(ctl[CTL.T], ctl[CTL.POS], ctl[CTL.LOGITS] === 1)
+      this.forward(ctl[CTL.T], ctl[CTL.POS], ctl[CTL.LOGITS])
     }
   }
 
@@ -203,7 +216,7 @@ export class Engine {
     const { k, p, local, tokens } = this, { c, shared } = p
     const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim
     this.op = 0
-    this.parallel(T, t => k.dequant(p.embed.q + tokens[t] * c.dim, p.embed.s + tokens[t] * c.dim / 16, c.dim, shared.h + 4 * t * c.dim))
+    this.parallel(T, t => { const e = this.embedRows(tokens[t], 1); k.dequant(e.q, e.s, c.dim, shared.h + 4 * t * c.dim) })
     for (const w of p.layers) {
       this.normQuant(0, T, w.attnNorm)
       this.parallel(qkvRows / ROWS, i => {
@@ -233,9 +246,40 @@ export class Engine {
         }
       })
     }
-    if (!logits) return
+    if (logits === LOGITS.NONE) return
     this.normQuant(T - 1, T, p.outNorm)
-    this.parallel(c.vocab / HEAD_ROWS, i => this.matmul(p.embed, i * HEAD_ROWS, HEAD_ROWS, local.x, T - 1, shared.logits + 4 * i * HEAD_ROWS))
+    const x = local.x, t = T - 1, e = p.embed
+    if (logits === LOGITS.TOP) {
+      const sx = local.signed
+      k.quant(local.norm, c.dim, sx.q, sx.s) // local.norm still holds token T - 1
+      this.parallel(c.vocab / HEAD_ROWS, i => { this.maxima[i] = k.matmul_hi(e.hi + i * HEAD_ROWS * c.dim / 2, e.s + i * HEAD_ROWS * c.dim / 16,
+        HEAD_ROWS, c.dim, sx.q, sx.s, sx.sums, shared.logits + 4 * i * HEAD_ROWS) })
+    }
+    else this.parallel(c.vocab / HEAD_ROWS, i => this.matmul(this.embedRows(i * HEAD_ROWS, HEAD_ROWS), 0, HEAD_ROWS, x, t, shared.logits + 4 * i * HEAD_ROWS))
+  }
+
+  // After a TOP pass, thread 0 only: the TOP ids of [0, n) with the highest approximate logits, and their
+  // exact logits (the same bits an ALL pass gives). The cut is the TOP-th best maximum of the whole chunks
+  // below n: at least TOP rows reach it, and no row beats its chunk's maximum, so only the rows of those
+  // TOP chunks and of the last, partial one can be candidates (a row of another chunk can at most tie).
+  top(n) {
+    const { p: { shared }, local } = this, approx = this.logits, maxima = this.maxima
+    const whole = Math.floor(n / HEAD_ROWS), chunks = this.chunks.clear(), rows = this.rows.clear()
+    for (let chunk = 0; chunk < whole; chunk++) chunks.offer(maxima[chunk], chunk)
+    const cut = chunks.values[TOP - 1]
+    for (const chunk of [...chunks.ids, whole]) {
+      for (let i = chunk * HEAD_ROWS; i < Math.min(n, (chunk + 1) * HEAD_ROWS); i++) if (approx[i] >= cut) rows.offer(approx[i], i)
+    }
+    const ids = rows.ids, t = this.ctl[CTL.T] - 1
+    ids.forEach((id, j) => this.matmul(this.embedRows(id, 1), 0, 1, local.x, t, shared.top + 4 * j))
+    return { ids, logits: new Float32Array(approx.buffer, shared.top, TOP) }
+  }
+
+  // Rows [row, row+rows) of the embedding with their Q8 codes rebuilt in this thread's buffer.
+  embedRows(row, rows) {
+    const { k, p: { c, embed }, local } = this, at = row * c.dim
+    k.join(embed.hi + at / 2, embed.lo + at / 2, rows * c.dim, local.rows)
+    return { q: local.rows, s: embed.s + at / 16, cols: c.dim }
   }
 
   // Thread-private RMSNorm and Q8 of the residual: every thread does it, so no barrier is needed.
@@ -285,6 +329,22 @@ export class Engine {
   }
 }
 
+// The n largest values offered so far, best first, with their ids.
+class Best {
+  constructor(n) { Object.assign(this, { values: new Float32Array(n), ids: new Int32Array(n), kept: 0, floor: -Infinity }) }
+
+  clear() { this.kept = 0; this.floor = -Infinity; return this }
+
+  offer(v, id) {
+    const { values, ids } = this, n = values.length
+    if (v <= this.floor) return
+    let j = this.kept < n ? this.kept++ : n - 1
+    while (j > 0 && values[j - 1] < v) { values[j] = values[j - 1]; ids[j] = ids[j - 1]; j-- }
+    values[j] = v; ids[j] = id
+    if (this.kept === n) this.floor = values[n - 1]
+  }
+}
+
 // Picks the next token: greedy at temperature 0, else top-k, then top-p, then a weighted draw.
 export function sample(logits, n, { temperature, topK, topP }, random) {
   if (!temperature) {
@@ -292,19 +352,13 @@ export function sample(logits, n, { temperature, topK, topP }, random) {
     for (let i = 1; i < n; i++) if (logits[i] > logits[best]) best = i
     return best
   }
-  const top = [] // [logit, id], best first
-  for (let i = 0; i < n; i++) {
-    const v = logits[i]
-    if (top.length === topK && v <= top[topK - 1][0]) continue
-    let j = top.length === topK ? topK - 1 : top.length
-    while (j > 0 && top[j - 1][0] < v) { top[j] = top[j - 1]; j-- }
-    top[j] = [v, i]
-  }
-  const weights = top.map(([v]) => Math.exp((v - top[0][0]) / temperature))
+  const top = new Best(topK)
+  for (let i = 0; i < n; i++) top.offer(logits[i], i)
+  const weights = Array.from(top.values.subarray(0, top.kept), v => Math.exp((v - top.values[0]) / temperature))
   const total = weights.reduce((a, b) => a + b)
   let kept = 0, mass = 0
   while (kept < weights.length && mass < topP * total) mass += weights[kept++]
   let r = random() * mass
-  for (let i = 0; i < kept; i++) if ((r -= weights[i]) <= 0) return top[i][1]
-  return top[kept - 1][1]
+  for (let i = 0; i < kept; i++) if ((r -= weights[i]) <= 0) return top.ids[i]
+  return top.ids[kept - 1]
 }

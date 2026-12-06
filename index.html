@@ -202,7 +202,6 @@ textarea:focus-visible { outline-offset: 0; }
   font-variant-numeric: tabular-nums;
 }
 
-.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 @media (max-width: 30rem) {
   .model { display: none; }
@@ -433,8 +432,7 @@ else boot()
   <div id="log" role="log" aria-label="Conversation" aria-busy="false"></div>
 </main>
 <form id="composer" aria-label="Message">
-  <label for="input" class="hidden">Message</label>
-  <textarea id="input" rows="1" placeholder="Message Qwen3" disabled></textarea>
+  <textarea id="input" aria-label="Message" rows="1" placeholder="Message Qwen3" disabled></textarea>
   <button type="submit" id="send" disabled>Send</button>
   <p id="status" aria-live="polite"></p>
 </form>

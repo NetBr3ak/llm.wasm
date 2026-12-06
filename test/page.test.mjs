@@ -4,14 +4,15 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Script } from 'node:vm'
-import { gzipSync } from 'node:zlib'
+import { gzipSync, inflateRawSync } from 'node:zlib'
 
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
 const MODEL = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
 
-// GitHub Pages sends gzip even when Brotli is accepted (curl on netbr3ak.github.io, 2026-12-05).
-test('the page fits 14 KB with gzip, the first flight of a new connection', () => {
-  assert.ok(gzipSync(html, { level: 9 }).length <= 14 * 1024)
+// GitHub Pages sends gzip even when Brotli or zstd is accepted (curl on netbr3ak.github.io, 2026-12-05).
+// The owner's budget (2026-12-05): under the 14,600 bytes of a first flight, 10 segments of 1,460.
+test('the page fits 14,599 bytes with gzip, the first flight of a new connection', () => {
+  assert.ok(gzipSync(html, { level: 9 }).length <= 14_599)
 })
 
 // Canonical, Open Graph and JSON-LD name URLs for crawlers (link previews and search); a
@@ -24,8 +25,10 @@ test('the page loads nothing but the model', () => {
   assert.deepEqual([...urls].sort(), [MODEL, site, `${site}og.png`, 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
 })
 
+// build.mjs embeds llm.wasm deflated, in base64: inflated, it must be that exact file.
 test('the engine script holds llm.wasm and parses', () => {
   const engine = html.match(/<script type="text\/plain" id="engine">([\s\S]*?)<\/script>/)[1]
-  assert.ok(engine.includes(readFileSync(new URL('../llm.wasm', import.meta.url)).toString('base64')))
+  const deflated = Buffer.from(engine.match(/atob\("([A-Za-z0-9+/=]+)"\)/)[1], 'base64')
+  assert.deepEqual(inflateRawSync(deflated), readFileSync(new URL('../llm.wasm', import.meta.url)))
   assert.doesNotThrow(() => new Script(engine))
 })

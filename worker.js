@@ -1,14 +1,14 @@
 // The engine thread. The page starts this script as the leader: it downloads the model once (kept with
 // the Cache API), runs thread 0 and turns chat turns into tokens. In a cross origin isolated page the
 // leader starts more copies of this script as helpers, which only run forward passes over the shared
-// memory. build.mjs bundles it into the page and defines WASM (llm.wasm in base64).
-import { readHeader, plan, loadWeights, fillRope, Engine, sample, BATCH, CTX } from './engine.js'
+// memory. build.mjs bundles it into the page and defines WASM (llm.wasm, deflated, in base64).
+import { readHeader, plan, loadWeights, fillRope, Engine, sample, BATCH, CTX, LOGITS } from './engine.js'
 import { Tokenizer } from './tokenizer.js'
 
 const MODEL = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
 // Qwen3 recommendations for each mode (model card).
 const SAMPLING = { think: { temperature: 0.6, topK: 20, topP: 0.95 }, fast: { temperature: 0.7, topK: 20, topP: 0.8 } }
-const wasm = Uint8Array.from(atob(WASM), c => c.charCodeAt(0))
+const wasm = new Response(new Blob([Uint8Array.from(atob(WASM), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
 
 let engine, tokenizer, vocab, special
 let kvIds = [] // token ids whose K and V sit in the cache, position by position
@@ -53,7 +53,7 @@ async function load(threads, url) {
   const header = await readHeader(chunks).catch(dropCopy)
   const p = plan(header.gguf, threads)
   const memory = new WebAssembly.Memory({ initial: p.pages, maximum: p.pages, shared: true })
-  const module = await WebAssembly.compile(wasm)
+  const module = await WebAssembly.compile(await wasm)
   const k = (await WebAssembly.instantiate(module, { env: { memory } })).exports
   const helpers = Promise.all(Array.from({ length: threads - 1 }, (_, i) => startHelper(url, memory, module, p, i + 1)))
   // Together, so a helper that fails to start stops the load at once, not after the whole download.
@@ -78,14 +78,14 @@ function sharedPrefix(ids, limit) {
   return n
 }
 
-// Runs ids[from..] through the model in passes of BATCH, logits after the last pass if asked. Returns
+// Runs ids[from..] through the model in passes of BATCH, logits (a LOGITS value) after the last pass. Returns
 // how many of ids are in the cache now: fewer when cut() turned true before a pass.
 async function prefill(ids, from, logits, cut) {
   let i = from
   for (; i < ids.length && !cut(); i += BATCH) {
     const chunk = ids.slice(i, i + BATCH)
     engine.tokens.set(chunk)
-    engine.run(chunk.length, i, logits && i + BATCH >= ids.length)
+    engine.run(chunk.length, i, i + BATCH >= ids.length ? logits : LOGITS.NONE)
     kvIds = ids.slice(0, i + chunk.length)
     await yieldToMessages()
   }
@@ -98,17 +98,17 @@ async function chat(messages, think) {
   if (ids.length >= CTX) return void postMessage({ type: 'refused', text: `This message is ${ids.length} tokens long and the context holds ${CTX}. Shorten it and send it again.` })
   const reuse = sharedPrefix(ids, ids.length - 1) // the last id must run for its logits
   const t0 = performance.now()
-  const done = await prefill(ids, reuse, true, () => stopped)
+  const done = await prefill(ids, reuse, LOGITS.TOP, () => stopped)
   const t1 = performance.now()
   const decoder = new TextDecoder(), sampling = think ? SAMPLING.think : SAMPLING.fast
   let n = 0
   while (done === ids.length && kvIds.length < CTX && !stopped) {
-    const id = sample(engine.logits, vocab, sampling, Math.random)
+    const top = engine.top(vocab), id = top.ids[sample(top.logits, top.logits.length, sampling, Math.random)]
     if (special.end.includes(id)) break
     n++
     postMessage({ type: 'token', text: decoder.decode(tokenizer.bytes[id], { stream: true }) })
     engine.tokens[0] = id
-    engine.run(1, kvIds.length, true)
+    engine.run(1, kvIds.length, LOGITS.TOP)
     kvIds.push(id)
     await yieldToMessages()
   }
@@ -122,16 +122,16 @@ async function chat(messages, think) {
 async function draft(messages, text, think, seq) {
   const ids = prompt([...messages, { role: 'user', text }], think)
   if (ids.length > CTX / 2) return
-  await prefill(ids, sharedPrefix(ids, ids.length), false, () => seq !== draftSeq || chatsWaiting > 0)
+  await prefill(ids, sharedPrefix(ids, ids.length), LOGITS.NONE, () => seq !== draftSeq || chatsWaiting > 0)
 }
 
 // Relaxed SIMD (llm.wasm validates) and async iteration of a download stream (Chrome 124).
-const supported = () => WebAssembly.validate(wasm) && Symbol.asyncIterator in ReadableStream.prototype
+const supported = async () => WebAssembly.validate(await wasm) && Symbol.asyncIterator in ReadableStream.prototype
 
 async function lead(data) {
   if (broken) return
   try {
-    if (data.type === 'hello') postMessage({ type: 'hello', ok: supported(), cached: Boolean(await (await openCache())?.match(MODEL)) })
+    if (data.type === 'hello') postMessage({ type: 'hello', ok: await supported(), cached: Boolean(await (await openCache())?.match(MODEL)) })
     if (data.type === 'load') await load(data.threads, data.url)
     if (data.type === 'chat') { chatsWaiting--; await chat(data.messages, data.think) }
     if (data.type === 'draft' && data.seq === draftSeq) await draft(data.messages, data.text, data.think, data.seq)

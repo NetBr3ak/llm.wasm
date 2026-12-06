@@ -58,12 +58,14 @@ Speed, 4 threads unless the row says 1 (more threads land on efficiency cores an
 | Chrome 158, page not isolated, so 1 thread, one answer of 92 tokens | | 44.3 tokens/s |
 | Firefox 157 (Playwright build), 4 threads, one answer of 85 tokens | | 65.5 tokens/s |
 | Firefox 157, page not isolated, so 1 thread, answers of 4 to 15 tokens | | 20.5 to 22.3 tokens/s |
+| Live site, Chromium 156 (Playwright), after the service-worker reload, one answer of 96 tokens | | 76.0 tokens/s |
+| Live site, Firefox 157 (Playwright build), after the service-worker reload, one answer of 91 tokens | | 57.6 tokens/s |
 
 Reading while typing, Chrome 158, 4 threads, time from Send to the first visible token: a message of 90 tokens sent at once read 90 tokens and showed its first token after 519 ms. A message of similar length entered in one go 2 s before Send, after one earlier exchange, read 9 tokens and showed its first token after 77 ms. Stop ended an answer 25 ms after Escape. The Long Animation Frames API reported no frame over 50 ms during these answers.
 
 Decode is bound by memory bandwidth: each step reads about 633 MB of int8 weights and scales. In Node with 4 threads a step took 11.39 ms (median of 3 runs of 64 steps), so 55.6 GB/s, against about 63 GB/s for a plain read loop in WebAssembly on the same machine (a one-off test, not in the repository). The tied LM head is 3.31 ms of that step.
 
-Load in Chrome: 9.8 s for the first visit including the 639 MB download (depends on the connection), 1.0 to 1.7 s from the browser cache.
+Load in Chrome: 9.8 s for the first visit including the 639 MB download (depends on the connection), 1.0 to 1.7 s from the browser cache. On the live site, first visit with a fresh profile: 9.7 s in Chromium 156 and 9.5 s in Firefox 157, both on 4 threads, axe-core with no violations at 1280 and 375 px, no console errors.
 
 ## Not used, and why
 
