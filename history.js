@@ -3,3 +3,13 @@ export function oldestKept(sizes, room) {
   while (total > room && first < sizes.length - 1) total -= sizes[first++]
   return total > room ? -1 : first
 }
+
+export function collect(calls, deltas = []) {
+  for (const delta of deltas) {
+    const call = calls[delta.index] ??= { id: '', type: 'function', function: { name: '', arguments: '' } }
+    call.id ||= delta.id ?? ''
+    call.function.name += delta.function?.name ?? ''
+    call.function.arguments += delta.function?.arguments ?? ''
+  }
+  return calls
+}

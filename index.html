@@ -185,7 +185,7 @@ textarea:focus-visible { outline-offset: 0; }
 </style>
 <script type="importmap">{"integrity":{"https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js":"sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG"}}</script>
 <script type="module">
-import { oldestKept } from './history.js'
+import { oldestKept, collect } from './history.js'
 
 const $ = id => document.getElementById(id)
 const [scroll, log, intro, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
@@ -197,7 +197,7 @@ const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1
 const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
 const MMPROJ_BYTES = 668_227_264
-const CONTEXT = 16384, ANSWER = 4096, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
+const CONTEXT = 16384, ANSWER = 4096, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
 const SYSTEM = "Reply in the user's language."
 const SAMPLING = {
   text: { temperature: 1, top_p: 1, presence_penalty: 2 },
@@ -210,7 +210,7 @@ const FEATURES = {
   SIMD: [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11],
 }
 
-let wllama, LogLevel, mcp, answer, controller, attachedImage, busy = false, halted = false
+let wllama, LogLevel, mcp, answer, controller, attachedImage, busy = false, halted = false, rounds = 0
 let turns = []
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
@@ -268,7 +268,7 @@ function startAnswer() {
   thought.append(el('summary', 'Thinking'), el('div'))
   node.append(thought, body)
   log.append(node)
-  answer = { text: '', reasoning: '', status: status.textContent, thought, body, writing: true, folded: false, frame: 0 }
+  answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0 }
   render()
 }
 
@@ -285,9 +285,10 @@ function stop() {
   controller.abort()
 }
 
-async function tokens({ content }) {
+async function tokens({ content, tool_calls }) {
   const parts = Array.isArray(content) ? content : [{ type: 'text', text: content }]
-  return await size(parts.map(part => part.text ?? '').join('')) + IMAGE_TOKENS * parts.filter(part => part.type === 'image').length
+  const text = parts.map(part => part.text ?? '').join('') + (tool_calls ? JSON.stringify(tool_calls) : '')
+  return await size(text) + IMAGE_TOKENS * parts.filter(part => part.type === 'image').length
 }
 
 async function add(message) {
@@ -344,6 +345,7 @@ async function stream(chunks) {
       const delta = chunk.choices[0]?.delta
       answer.reasoning += delta?.reasoning_content ?? ''
       answer.text += delta?.content ?? ''
+      collect(answer.calls, delta?.tool_calls)
       finish = chunk.choices[0]?.finish_reason ?? finish
       timings = chunk.timings ?? timings
       answer.status = progressText(chunk) ?? answer.status
@@ -360,15 +362,28 @@ function summary({ predicted_n, predicted_per_second, prompt_n, prompt_per_secon
   return `${cut}${count(predicted_n)} at ${rate(predicted_per_second)}, read ${count(prompt_n)} at ${rate(prompt_per_second)}. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
 }
 
+async function useTools(calls) {
+  rounds++
+  status.textContent = `Calling ${calls.map(call => call.function.name).join(', ')}`
+  const { results, note } = await mcp.use(calls, controller.signal)
+  log.append(note)
+  for (const [i, call] of calls.entries()) await add({ role: 'tool', tool_call_id: call.id, content: results[i] })
+  if (!halted) return ask()
+  setBusy(false)
+  status.textContent = 'Stopped.'
+}
+
 async function ask() {
   try {
-    const room = CONTEXT - ANSWER - await size(SYSTEM)
+    const tools = mcp?.tools().length ? mcp.functions() : undefined
+    const room = CONTEXT - ANSWER - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0) return refuse(`Too long: ${turns.at(-1).tokens} tokens, the limit is ${room}.`)
     turns.splice(0, kept)
     startAnswer()
     const { timings, finish } = await stream(await wllama.createChatCompletion({
       messages: [{ role: 'system', content: SYSTEM }, ...turns.flatMap(turn => turn.messages)],
+      tools,
       stream: true,
       abortSignal: controller.signal,
       max_tokens: ANSWER,
@@ -382,9 +397,12 @@ async function ask() {
     cancelAnimationFrame(answer.frame)
     answer.writing = false
     render()
-    await add({ role: 'assistant', content: answer.text })
+    const calls = halted ? [] : answer.calls, message = { role: 'assistant', content: answer.text }
+    if (calls.length && rounds < ROUNDS) message.tool_calls = calls
+    await add(message)
+    if (message.tool_calls) return await useTools(calls)
     setBusy(false)
-    status.textContent = halted ? 'Stopped.' : summary(timings, finish)
+    status.textContent = halted ? 'Stopped.' : `${calls.length ? `Stopped after ${ROUNDS} tool rounds. ` : ''}${summary(timings, finish)}`
   } catch (error) {
     failed(error)
   }
@@ -426,6 +444,7 @@ function submit() {
   input.value = ''
   setAttached()
   halted = false
+  rounds = 0
   controller = new AbortController()
   const question = el('p', text, 'question')
   if (image) question.prepend(Object.assign(document.createElement('img'), { src: URL.createObjectURL(image), alt: 'Your image' }))
@@ -547,7 +566,7 @@ clear.addEventListener('click', () => {
 
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
-  mcp.panel($('tools'), () => {})
+  mcp.panel($('tools'))
 }, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page.` }), { once: true })
 
 boot()

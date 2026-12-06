@@ -54,35 +54,12 @@ export async function connect(url) {
   }
 }
 
-const pyJson = v => Array.isArray(v) ? `[${v.map(pyJson).join(', ')}]`
-  : v && typeof v === 'object' ? `{${Object.entries(v).map(([k, x]) => `${JSON.stringify(k)}: ${pyJson(x)}`).join(', ')}}`
-  : JSON.stringify(v)
+export const functions = (list = tools()) => list.map(tool => ({ type: 'function', function: { name: tool.name, description: tool.description ?? '', parameters: tool.inputSchema } }))
 
-export const system = (list = tools()) => `# Tools\n\nYou are provided with function signatures within <tools></tools> XML tags:\n<tools>${
-  list.map(t => `\n${pyJson({ type: 'function', function: { name: t.name, description: t.description ?? '', parameters: t.inputSchema } })}`).join('')
-}\n</tools>\n\nTool usage guidelines:\n- You may call zero or more functions. If no function calls are needed, just answer normally and do not include any <function ... </function>.\n- When calling a function, return an XML object within <function ... </function> using:\n<function name="function-name"><param name="param-name">param-value</param></function>\n- param-value may be multi-line. If it contains <, & or newline characters, wrap it in a CDATA block: <param name="param-name"><![CDATA[...multi-line value...]]></param>`
-
-function parsed(value) {
-  try { return JSON.parse(value) } catch { return value }
-}
-
-export function calls(answer, list = tools()) {
-  const reply = answer.replace(/^<think>[\s\S]*?(<\/think>|$)/, '')
-  return Array.from(reply.matchAll(/<function name="([^"]*)">([\s\S]*?)<\/function>/g), ([, name, body]) => {
-    const properties = list.find(t => t.name === name)?.inputSchema?.properties ?? {}
-    const args = Object.fromEntries(Array.from(body.matchAll(/<param name="([^"]*)">(?:<!\[CDATA\[([\s\S]*?)\]\]>|([\s\S]*?))<\/param>/g),
-      ([, key, cdata, raw]) => {
-        const value = cdata ?? raw
-        return [key, /^(number|integer|boolean|object|array)$/.test(properties[key]?.type) ? parsed(value) : value]
-      }))
-    return { name, args }
-  })
-}
-
-async function run({ name, args }, signal) {
+async function run({ function: { name, arguments: json } }, signal) {
   const server = servers.find(s => s.tools.some(t => t.name === name))
   if (!server) return `There is no tool named ${name}.`
-  const result = await rpc(server, 'tools/call', { name, arguments: args }, signal)
+  const result = await rpc(server, 'tools/call', { name, arguments: JSON.parse(json || '{}') }, signal)
   const text = result.content?.map(c => c.type === 'text' ? c.text : `[${c.type}]`).join('\n') ?? JSON.stringify(result.structuredContent)
   return `${result.isError ? 'Error: ' : ''}${text.slice(0, RESULT_CHARS)}`
 }
@@ -100,16 +77,16 @@ const STYLE = `
 .tool { color: var(--muted); font-size: 0.875rem; }
 .tool pre { margin-top: 0.4rem; max-height: 12rem; }`
 
-export async function use(todo, signal) {
-  const results = await Promise.all(todo.map(call => run(call, signal).catch(error => `Error: ${error.message}`)))
+export async function use(calls, signal) {
+  const results = await Promise.all(calls.map(call => run(call, signal).catch(error => `Error: ${error.message}`)))
   const note = document.createElement('details'), summary = document.createElement('summary')
   note.className = 'tool'
-  summary.textContent = `Used ${todo.map(call => call.name).join(', ')}`
+  summary.textContent = `Used ${calls.map(call => call.function.name).join(', ')}`
   note.append(summary, ...results.map(result => Object.assign(document.createElement('pre'), { textContent: result, tabIndex: 0 })))
   return { results, note }
 }
 
-export function panel(button, changed) {
+export function panel(button) {
   const form = document.createElement('form')
   form.id = 'mcp'
   form.popover = 'auto'
@@ -122,7 +99,7 @@ export function panel(button, changed) {
     item.textContent = `${server.name}: ${server.tools.map(t => t.name).join(', ')} `
     remove.type = 'button'
     remove.textContent = 'Remove'
-    remove.onclick = () => { servers.splice(servers.indexOf(server), 1); show(); changed() }
+    remove.onclick = () => { servers.splice(servers.indexOf(server), 1); show() }
     item.append(remove)
     return item
   }))
@@ -131,13 +108,12 @@ export function panel(button, changed) {
     note.textContent = 'Connecting'
     try {
       const server = await connect(field.value.trim())
-      const size = system([...servers, server].flatMap(s => s.tools)).length
+      const size = JSON.stringify(functions([...servers, server].flatMap(s => s.tools))).length
       if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
       servers.push(server)
       field.value = ''
       note.textContent = `Connected to ${server.name}: ${server.tools.length === 1 ? '1 tool' : `${server.tools.length} tools`}.`
       show()
-      changed()
     } catch (error) {
       note.textContent = `Not connected: ${error instanceof TypeError ? 'no answer, or CORS blocks this page' : error.message}.`
     }
