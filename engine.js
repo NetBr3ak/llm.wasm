@@ -1,21 +1,14 @@
-// MiniCPM5 (GGUF arch llama) forward pass over the wasm kernels. Every thread runs the same code on one shared memory
-// (SPMD): matrix rows and attention heads are handed out in chunks through atomic counters, and
-// the threads meet at a barrier between dependent steps (6 per layer).
 import { parseGGUF, Q8_0, F32 } from './gguf.js'
 
-export const BATCH = 32 // prompt tokens per forward pass
-export const CTX = 4096 // context window, in tokens
-const STAGE = 1 << 20 // staging bytes for repacking downloaded Q8_0 blocks
-const SPIN = 4000 // polls at a barrier before the thread sleeps
-const ROWS = 32 // matrix rows per work chunk (a multiple of 32: one FFN chunk is one Q8 block of output)
-const HEAD_ROWS = 128 // LM-head rows per work chunk
-// Candidate rows the approximate head passes to the exact one. The exact top 50 (the sampler's top-k) ranked
-// at most 268th by the approximate head over 1,000 positions of MiniCPM5 (bench/head.mjs --top 50,
-// 2026-12-06). 512 leaves a margin for 0.5 ms more per token than 128 (70 tokens/s, 4 threads).
+export const BATCH = 32
+export const CTX = 4096
+const STAGE = 1 << 20
+const SPIN = 4000
+const ROWS = 32
+const HEAD_ROWS = 128
 const TOP = 512
 const CTL_GEN = 0, CTL_COUNT = 1, CTL_CMD = 2, CTL_T = 3, CTL_POS = 4, CTL_LOGITS = 5, CTL_FAILED = 6, CTL_COUNTERS = 8
-const MAX_HEADER = 64 << 20 // MiniCPM5 1B needs 5.14 MB; more means a broken file
-// What a pass computes for its last token: nothing, every logit exactly, or TOP candidates (see top()).
+const MAX_HEADER = 64 << 20
 export const LOGITS = { NONE: 0, ALL: 1, TOP: 2 }
 
 export function config(meta) {
@@ -28,12 +21,11 @@ export function config(meta) {
   }
   if (c.headDim !== 128) throw new Error(`the kernels need heads of 128 values, not ${c.headDim}`)
   if (c.vocab % HEAD_ROWS) throw new Error(`the vocabulary (${c.vocab}) is not a multiple of ${HEAD_ROWS}`)
-  c.qRows = c.heads * c.headDim // rows of q, then of q, k and v together (the fused qkv matrix)
+  c.qRows = c.heads * c.headDim
   c.qkvRows = c.qRows + 2 * c.kvHeads * c.headDim
   return c
 }
 
-// Byte offsets of every buffer in the shared memory, and where each GGUF tensor lands.
 export function plan(gguf, threads) {
   const c = config(gguf.meta)
   let top = 64
@@ -48,12 +40,10 @@ export function plan(gguf, threads) {
     qkv: q8(qRows + 2 * kvRows, c.dim), o: q8(c.dim, qRows),
     gate: q8(c.hidden, c.dim), up: q8(c.hidden, c.dim), down: q8(c.dim, c.hidden),
   }))
-  // The output matrix (LM head) in two nibble planes (repack_split in llm.wat): the high plane alone is the
-  // approximate head. The embedding is a separate Q8 matrix (the head is untied).
   const output = { rows: c.vocab, cols: c.dim, hi: alloc(c.vocab * c.dim / 2), lo: alloc(c.vocab * c.dim / 2), s: alloc(c.vocab * c.dim / 16) }
   const embed = q8(c.vocab, c.dim), outNorm = f32(c.dim)
 
-  const vec = (at, n) => ({ q: at, rows: 1, cols: n }) // an F32 tensor
+  const vec = (at, n) => ({ q: at, rows: 1, cols: n })
   const slice = (m, row, rows) => ({ q: m.q + row * m.cols, s: m.s + row * m.cols / 16, rows, cols: m.cols })
   const dest = { 'token_embd.weight': embed, 'output_norm.weight': vec(outNorm, c.dim), 'output.weight': output }
   layers.forEach((w, l) => Object.assign(dest, {
@@ -70,10 +60,9 @@ export function plan(gguf, threads) {
     if (t.type !== (d.s === undefined ? F32 : Q8_0)) throw new Error(`${name}: Q8_0 weights and F32 norms expected`)
   }
 
-  // KV cache: per layer and KV head, CTX rows of 128 int8 codes plus 4 block scales.
   const slots = c.layers * c.kvHeads * CTX
   const kv = { kq: alloc(slots * c.headDim), ks: alloc(slots * c.headDim / 16), vq: alloc(slots * c.headDim), vs: alloc(slots * c.headDim / 16) }
-  const rope = f32(CTX * c.headDim) // per position: 64 cosines, then 64 sines
+  const rope = f32(CTX * c.headDim)
   const shared = {
     h: f32(BATCH * c.dim), qkv: f32(BATCH * (qRows + 2 * kvRows)), att: act(BATCH, qRows), ffn: act(BATCH, c.hidden),
     logits: f32(c.vocab), maxima: f32(c.vocab / HEAD_ROWS), top: f32(TOP), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL_COUNTERS + 2 + 6 * c.layers)), stage: alloc(STAGE + 34),
@@ -81,12 +70,11 @@ export function plan(gguf, threads) {
   const local = Array.from({ length: threads }, () => ({
     x: act(BATCH, c.dim), norm: f32(c.dim), tmp: f32(Math.max(ROWS, HEAD_ROWS)), gate: f32(ROWS), up: f32(ROWS),
     q: act(1, c.headDim), scores: f32(CTX), head: f32(c.headDim), rows: alloc(HEAD_ROWS * c.dim),
-    signed: { q: alloc(c.dim), s: alloc(c.dim / 16), sums: alloc(c.dim / 8) }, // the input of matmul_hi
+    signed: { q: alloc(c.dim), s: alloc(c.dim / 16), sums: alloc(c.dim / 8) },
   }))
   return { c, layers, embed, output, outNorm, dest, kv, rope, shared, local, threads, pages: Math.ceil(top / 65536) }
 }
 
-// Reads the GGUF header from a stream of byte chunks; returns it with the bytes already read.
 export async function readHeader(chunks) {
   const parts = []
   let length = 0, next = 1 << 20
@@ -98,14 +86,12 @@ export async function readHeader(chunks) {
     if (length < next) continue
     const head = new Uint8Array(length)
     parts.reduce((at, p) => (head.set(p, at), at + p.length), 0)
-    // parseGGUF throws RangeError when the header runs past the bytes it got: read more and retry.
     try { return { gguf: parseGGUF(head), head } } catch (e) { if (!(e instanceof RangeError) || length > MAX_HEADER) throw e }
     parts.splice(0, parts.length, head)
     next *= 2
   }
 }
 
-// Streams tensor bytes into place: F32 copied, Q8_0 repacked into codes and f16 scales.
 export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgress) {
   const u8 = new Uint8Array(buffer)
   const order = Object.entries(gguf.tensors)
@@ -121,7 +107,7 @@ export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgre
   const consume = chunk => {
     for (let i = 0; i < chunk.length && ti < order.length;) {
       const t = order[ti], pos = at + i
-      if (pos < t.start) { i += Math.min(t.start - pos, chunk.length - i); continue } // alignment padding
+      if (pos < t.start) { i += Math.min(t.start - pos, chunk.length - i); continue }
       const n = Math.min(t.start + t.bytes - pos, chunk.length - i)
       if (t.type === F32) u8.set(chunk.subarray(i, i + n), t.d.q + pos - t.start)
       else for (let j = i; j < i + n;) {
@@ -148,13 +134,10 @@ export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgre
   unpairRope(p, u8)
 }
 
-// Each q and k head of a llama GGUF holds its rows in the order 0, 64, 1, 65, ... of the original model:
-// llama.cpp reorders them on conversion, for its rope of adjacent pairs. The rope kernel rotates value i with
-// i + 64, so put them back to 0, 1, 2, ... The same order on q and k leaves every dot product q.k as it was.
 function unpairRope({ c, layers }, u8) {
   const hd = c.headDim, rowCodes = c.dim, rowScales = c.dim / 16
   const codes = new Uint8Array(hd * rowCodes), scales = new Uint8Array(hd * rowScales)
-  for (const { qkv } of layers) for (let h = 0; h < c.heads + c.kvHeads; h++) { // q heads, then k heads
+  for (const { qkv } of layers) for (let h = 0; h < c.heads + c.kvHeads; h++) {
     const q = qkv.q + h * hd * rowCodes, s = qkv.s + h * hd * rowScales
     codes.set(u8.subarray(q, q + hd * rowCodes))
     scales.set(u8.subarray(s, s + hd * rowScales))
@@ -166,7 +149,6 @@ function unpairRope({ c, layers }, u8) {
   }
 }
 
-// RoPE table: angle = pos * theta^(-2i/128), computed in double precision.
 export function fillRope(p, buffer) {
   const f = new Float32Array(buffer, p.rope, CTX * 128), half = 64
   for (let pos = 0; pos < CTX; pos++) for (let i = 0; i < half; i++) {
@@ -187,7 +169,6 @@ export class Engine {
     this.rows = new Best(TOP)
   }
 
-  // A failed helper (see fail) wakes the barrier and makes every waiting thread throw instead of hang.
   barrier() {
     if (this.threads === 1) return
     const ctl = this.ctl, gen = Atomics.load(ctl, CTL_GEN)
@@ -208,15 +189,12 @@ export class Engine {
     Atomics.notify(this.ctl, CTL_GEN)
   }
 
-  // Chunks 0..count-1 go to whichever thread asks first: fast cores take more.
   parallel(count, work) {
     const at = CTL_COUNTERS + this.op++
     for (let i; (i = Atomics.add(this.ctl, at, 1)) < count;) work(i)
     this.barrier()
   }
 
-  // Thread 0 starts a pass; the other threads run the same pass from serve().
-  // logits: a LOGITS value; false and true mean NONE and ALL.
   run(T, pos, logits) {
     if (T < 1 || T > BATCH || pos + T > CTX) throw new RangeError(`a pass of ${T} tokens at ${pos} does not fit`)
     const ctl = this.ctl
@@ -224,7 +202,7 @@ export class Engine {
     Atomics.add(ctl, CTL_CMD, 1)
     Atomics.notify(ctl, CTL_CMD)
     this.forward(T, pos, ctl[CTL_LOGITS])
-    ctl.fill(0, CTL_COUNTERS) // every thread is past the last barrier
+    ctl.fill(0, CTL_COUNTERS)
   }
 
   serve() {
@@ -244,7 +222,6 @@ export class Engine {
       this.parallel(qkvRows / ROWS, i => {
         for (let t = 0; t < T; t++) this.matmul(w.qkv, i * ROWS, ROWS, local.x, t, shared.qkv + 4 * (t * qkvRows + i * ROWS))
       })
-      // By query head, not by KV head: MiniCPM5 has 2 KV heads, too few to keep 4 threads busy.
       this.parallel(c.kvHeads, h => this.storeKV(w, h, T, pos))
       this.parallel(c.heads, qh => this.attend(w, qh, T, pos))
       this.parallel(c.dim / ROWS, i => {
@@ -275,17 +252,13 @@ export class Engine {
     const x = local.x, t = T - 1, e = p.output
     if (logits === LOGITS.TOP) {
       const sx = local.signed
-      k.quant(local.norm, c.dim, sx.q, sx.s) // local.norm still holds token T - 1
+      k.quant(local.norm, c.dim, sx.q, sx.s)
       this.parallel(c.vocab / HEAD_ROWS, i => { this.maxima[i] = k.matmul_hi(e.hi + i * HEAD_ROWS * c.dim / 2, e.s + i * HEAD_ROWS * c.dim / 16,
         HEAD_ROWS, c.dim, sx.q, sx.s, sx.sums, shared.logits + 4 * i * HEAD_ROWS) })
     }
     else this.parallel(c.vocab / HEAD_ROWS, i => this.matmul(this.outputRows(i * HEAD_ROWS, HEAD_ROWS), 0, HEAD_ROWS, x, t, shared.logits + 4 * i * HEAD_ROWS))
   }
 
-  // After a TOP pass, thread 0 only: the TOP ids with the highest approximate logits, and their exact logits
-  // (the same bits an ALL pass gives). The cut is the TOP-th best chunk maximum: at least TOP rows reach it,
-  // and no row beats its chunk's maximum, so only the rows of those TOP chunks can be candidates (a row of
-  // another chunk can at most tie).
   top() {
     const { p: { shared }, local } = this, approx = this.logits, maxima = this.maxima
     const chunks = this.chunks.clear(), rows = this.rows.clear()
@@ -299,14 +272,12 @@ export class Engine {
     return { ids, logits: new Float32Array(approx.buffer, shared.top, TOP) }
   }
 
-  // Rows [row, row+rows) of the output matrix with their Q8 codes rebuilt in this thread's buffer.
   outputRows(row, rows) {
     const { k, p: { c, output }, local } = this, at = row * c.dim
     k.join(output.hi + at / 2, output.lo + at / 2, rows * c.dim, local.rows)
     return { q: local.rows, s: output.s + at / 16, cols: c.dim }
   }
 
-  // Thread-private RMSNorm and Q8 of the residual: every thread does it, so no barrier is needed.
   normQuant(from, T, g) {
     const { k, p: { c, shared }, local } = this
     for (let t = from; t < T; t++) {
@@ -315,13 +286,11 @@ export class Engine {
     }
   }
 
-  // rows [row, row+rows) of weight matrix m times activation t of x (cols = m.cols).
   matmul(m, row, rows, x, t, out) {
     const n = m.cols
     this.k.matmul(m.q + row * n, m.s + row * n / 16, rows, n, x.a + t * n, x.m + t * n, x.s + t * n / 16, out)
   }
 
-  // One KV head: rotate and store K and V for the T new positions.
   storeKV(w, h, T, pos) {
     const { k, p: { c, kv, rope, shared } } = this, { qRows, qkvRows, headDim: hd } = c
     const slot = w.kvSlot + h
@@ -337,7 +306,6 @@ export class Engine {
     }
   }
 
-  // One query head: attend over the cache of its KV head for the T new positions.
   attend(w, qh, T, pos) {
     const { k, p: { c, kv, rope, shared }, local } = this, { qRows, qkvRows, headDim: hd } = c
     const slot = w.kvSlot + Math.floor(qh / (c.heads / c.kvHeads)), scale = 1 / Math.sqrt(hd)
@@ -356,7 +324,6 @@ export class Engine {
   }
 }
 
-// The n largest values offered so far, best first, with their ids.
 class Best {
   constructor(n) { Object.assign(this, { values: new Float32Array(n), ids: new Int32Array(n), kept: 0, floor: -Infinity }) }
 
@@ -372,7 +339,6 @@ class Best {
   }
 }
 
-// Picks the next token: greedy at temperature 0, else top-k, then top-p, then a weighted draw.
 export function sample(logits, n, { temperature, topK, topP }, random) {
   if (!temperature) {
     let best = 0
@@ -390,10 +356,6 @@ export function sample(logits, n, { temperature, topK, topP }, random) {
   return top.ids[kept - 1]
 }
 
-// DRY (p-e-w, text-generation-webui #5677, with the values its author recommends): a token that would make the end of
-// said repeat an earlier run of it for n >= 2 tokens loses 0.8 * 1.75^(n - 2) of its logit. Returns the loss by token id.
-// Unlike llama.cpp's DRY it has no sequence breakers and reads all of said. A run may cross the -1 after an answer, so
-// an answer that opens like an earlier one, after the same ending, loses from its first token. A run stops at said[-1].
 export function repeats(said) {
   const last = said.length - 1, loss = []
   for (let i = 0; i < last; i++) {

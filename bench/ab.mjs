@@ -1,7 +1,3 @@
-// Speed of two engine versions in one process on one set of weights, passes alternating, so load from other
-// work on the machine hits both alike. A root is a checkout with llm.wasm built (node build.mjs); B, the
-// candidate, gives the memory plan and the wasm for both, so this compares JS engines, not kernels. Prints tokens/s medians and the median of the paired B/A ratios.
-// node bench/ab.mjs <root A> <root B> [pairs]   (A: e.g. a git worktree of main, B: this checkout)
 import { createReadStream, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Worker } from 'node:worker_threads'
@@ -26,7 +22,6 @@ const run = (v, T, pos, logits) => { ctl[7] = v; engines[v].run(T, pos, logits) 
 const text = readFileSync(new URL('../models/wikitext-2-raw/wiki.test.raw', import.meta.url), 'utf8').slice(5000, 60000)
 const ids = new Tokenizer(header.gguf.meta).encode(text)
 
-// Reads ids[0, n) in passes of BATCH; logits only for the last token.
 function prefill(v, n) {
   for (let i = 0; i < n; i += BATCH) {
     const T = Math.min(BATCH, n - i)
@@ -34,7 +29,6 @@ function prefill(v, n) {
     run(v, T, i, i + T >= n ? LOGITS.ALL : LOGITS.NONE)
   }
 }
-// Writes 64 tokens after a context of n, with the head the page uses (TOP, then top()).
 function decode(v, n) {
   prefill(v, n)
   const started = performance.now()
@@ -48,7 +42,7 @@ function decode(v, n) {
 const timed = (v, n) => { const started = performance.now(); prefill(v, n); return n / (performance.now() - started) }
 const cases = { prefill17: v => timed(v, 17), prefill500: v => timed(v, 500), prefill1500: v => timed(v, 1500), decode100: v => decode(v, 100), decode2000: v => decode(v, 2000) }
 
-timed(0, 64); timed(1, 64) // warm-up
+timed(0, 64); timed(1, 64)
 const median = a => a.toSorted((x, y) => x - y)[a.length >> 1]
 for (const [name, measure] of Object.entries(cases)) {
   const rates = [[], []]

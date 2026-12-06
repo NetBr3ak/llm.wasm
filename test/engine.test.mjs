@@ -1,4 +1,3 @@
-// Thread coordination without the model: a failed helper must make the others throw, never hang.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Engine } from '../engine.js'

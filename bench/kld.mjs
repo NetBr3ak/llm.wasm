@@ -1,6 +1,3 @@
-// Quality against the F16 model: KL divergence, top-1 agreement and perplexity on the logits file
-// that llama-perplexity --kl-divergence-base writes, so the numbers compare 1:1 with those of llama.cpp.
-// Usage: node bench/kld.mjs <base.kld> [threads] [chunks]
 import { openSync, readSync } from 'node:fs'
 import { openEngine } from '../test/node-engine.mjs'
 import { BATCH } from '../engine.js'
@@ -21,7 +18,7 @@ let count = 0, kld = 0, same = 0, nll = 0, nllBase = 0
 for (let c = 0; c < nChunk; c++) {
   const base = read(2 * rows * nv, at); at += 2 * rows * nv
   const seq = tokens.subarray(c * nCtx, (c + 1) * nCtx)
-  for (let i = 0; i < first; i += BATCH) { // context half: no logits needed
+  for (let i = 0; i < first; i += BATCH) {
     const n = Math.min(BATCH, first - i)
     engine.tokens.set(seq.subarray(i, i + n))
     engine.run(n, i, false)

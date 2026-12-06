@@ -1,4 +1,3 @@
-// Each wasm kernel against a plain JS reference on random data.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -20,7 +19,7 @@ test('quant: codes within 127, f16 scale = amax / 127', () => {
   const n = 256, x = alloc(4 * n), q = alloc(n), s = alloc(n / 16)
   fill(x, n, 3)
   f32[x / 4 + 5] = 0
-  for (let i = 32; i < 64; i++) f32[x / 4 + i] = 0 // an all-zero block
+  for (let i = 32; i < 64; i++) f32[x / 4 + i] = 0
   k.quant(x, n, q, s)
   for (let b = 0; b < n / 32; b++) {
     let amax = 0
@@ -95,7 +94,7 @@ test('f16 scale of tiny and huge blocks', () => {
   const x = alloc(4 * 64), q = alloc(64), s = alloc(4)
   for (let i = 0; i < 32; i++) { f32[x / 4 + i] = (i - 16) * 1e-7; f32[x / 4 + 32 + i] = (i - 16) * 1e3 }
   k.quant(x, 64, q, s)
-  assert.equal(f16[s / 2], Math.f16round(16e-7 / 127)) // f16 subnormal
+  assert.equal(f16[s / 2], Math.f16round(16e-7 / 127))
   assert.equal(f16[s / 2 + 1], Math.f16round(16e3 / 127))
 })
 
@@ -132,7 +131,7 @@ test('hadamard: equals the Sylvester matrix / sqrt(128) and undoes itself', () =
   fill(x, 128, 3)
   const v = Array.from(f32.subarray(x / 4, x / 4 + 128))
   k.hadamard(x)
-  const bits = i => { let c = 0; for (; i; i &= i - 1) c++; return c } // H[r][c] = (-1)^popcount(r & c)
+  const bits = i => { let c = 0; for (; i; i &= i - 1) c++; return c }
   for (let r = 0; r < 128; r++) {
     const want = v.reduce((sum, value, c) => sum + (bits(r & c) % 2 ? -value : value), 0) / Math.sqrt(128)
     near(f32[x / 4 + r], want, 1e-5, `hadamard ${r}`)

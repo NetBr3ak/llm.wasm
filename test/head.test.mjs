@@ -1,5 +1,3 @@
-// The two-stage LM head kernels: nibble planes of the output matrix and the approximate pass. The head
-// against the full one on the real model is in minicpm5.test.mjs.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -13,11 +11,10 @@ const alloc = bytes => { const at = top; top += Math.ceil(bytes / 64) * 64; retu
 let seed = 7
 const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31 * 2 - 1
 
-// GGUF Q8_0 blocks with random scales and every code from -128 to 127.
 const ggufBlocks = blocks => {
   const src = alloc(34 * blocks)
   for (let b = 0; b < blocks; b++) {
-    f16[(src + 34 * b) / 2] = Math.abs(rand()) / 100 // 34 * b is even, so the scale is aligned
+    f16[(src + 34 * b) / 2] = Math.abs(rand()) / 100
     for (let i = 0; i < 32; i++) i8[src + 34 * b + 2 + i] = (b * 32 + i) % 256 - 128
   }
   return src

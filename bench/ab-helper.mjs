@@ -1,5 +1,3 @@
-// A helper thread of ab.mjs: Engine.serve, except that each pass runs with the engine version thread 0 picked
-// (ctl word 7, which engine.js leaves free). Words 2 to 5 are CTL_CMD, CTL_T, CTL_POS and CTL_LOGITS of engine.js.
 import { workerData } from 'node:worker_threads'
 
 const { memory, module, p, tid, roots } = workerData
@@ -11,4 +9,4 @@ try {
     for (let spin = 0; Atomics.load(ctl, 2) === seen;) if (++spin > 4000) Atomics.wait(ctl, 2, seen)
     engines[ctl[7]].forward(ctl[3], ctl[4], ctl[5])
   }
-} catch (error) { engines[0].fail(); throw error } // wakes thread 0 at its barrier, as worker.js does
+} catch (error) { engines[0].fail(); throw error }

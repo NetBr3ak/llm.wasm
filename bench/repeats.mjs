@@ -1,33 +1,26 @@
-// Repeats test (README, Repeats): does a penalty stop MiniCPM5 from copying its earlier answers in a chat? 10 chats of
-// 3 to 6 turns and 2 that ask for a repeat, 3 seeds each, through chat.js and the engine with the page's system prompt,
-// CJK block, sampling and cache reuse; each setup adds one penalty. Writes one JSON line per answer; with "score", prints
-// the copy metrics.
-// Usage: node bench/repeats.mjs <out.jsonl> [setup ...]    node bench/repeats.mjs score <file.jsonl> ...
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { openEngine } from '../test/node-engine.mjs'
 import { prompt } from '../chat.js'
 import { BATCH, LOGITS, sample, repeats } from '../engine.js'
 
-const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language." // as in index.html
-const CJK = /[⺀-鿿가-힯＀-￯]/ // as in worker.js
-// penalty(logits, ids, said, context): logits of the top candidates (ids); said holds the earlier answers (each
-// followed by -1) and this one so far, as in worker.js; context is every token id in the cache.
+const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language."
+const CJK = /[⺀-鿿가-힯＀-￯]/
 const presence = p => (logits, ids, said) => logits.map((l, j) => said.includes(ids[j]) ? l - p : l)
 const ctrl = p => (logits, ids, said) => logits.map((l, j) => said.includes(ids[j]) ? (l > 0 ? l / p : l * p) : l)
 const lossOf = sequence => (logits, ids) => { const loss = repeats(sequence); return logits.map((l, j) => l - (loss[ids[j]] ?? 0)) }
 const SETUPS = {
-  R0: {}, // the page before the test
+  R0: {},
   P05: { penalty: presence(0.5) },
   P10: { penalty: presence(1) },
   P15: { penalty: presence(1.5) },
   RP12: { penalty: ctrl(1.2) },
   DRY: { penalty: (logits, ids, said, context) => lossOf(context)(logits, ids) },
-  DRYA: { penalty: (logits, ids, said) => lossOf(said)(logits, ids) }, // the page now
+  DRYA: { penalty: (logits, ids, said) => lossOf(said)(logits, ids) },
   T09: { temperature: 0.9 },
 }
 const CONVERSATIONS = [
-  ['dgf', 'Siemka', 'Co?', 'Do you speak polish?', 'Nie', 'no'], // a user's chat, 2026-12-06
-  ['Hi!', 'Kim jesteś?', '?', 'Nie rozumiem'], // a user's chat, 2026-12-06
+  ['dgf', 'Siemka', 'Co?', 'Do you speak polish?', 'Nie', 'no'],
+  ['Hi!', 'Kim jesteś?', '?', 'Nie rozumiem'],
   ['What is 2+2?', 'And 3+3?', 'ok', 'thanks'],
   ['Tell me a joke.', 'Another one.', 'One more.'],
   ['Napisz haiku o morzu.', 'Jeszcze jedno.', 'Dzięki!'],
@@ -37,15 +30,12 @@ const CONVERSATIONS = [
   ['Who are you?', 'Who made you?', 'Really?'],
   ['Explain recursion in one sentence.', 'Simpler.', 'Even simpler.'],
 ]
-// Chats that ask for a repeat, where a copy is the right answer: what the penalty costs. score() leaves them out.
 const ASKED = [
   ['Write a JavaScript function that adds two numbers.', 'Add a comment above it.', 'Show the function once more, unchanged.'],
   ['Name three colours.', 'Say that again, word for word.', 'Once more, please.'],
 ]
-// mulberry32: a seeded generator, so a run can be repeated answer for answer
 const seeded = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
-// exact: the answer equals an earlier one of its chat; copy: the share of its word 4-grams found in earlier answers.
 function score(files) {
   const grams = text => { const w = text.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []; return w.length < 4 ? [w.join(' ')] : w.slice(3).map((_, i) => w.slice(i, i + 4).join(' ')) }
   const by = {}
@@ -69,7 +59,7 @@ else {
   const utf8 = new TextDecoder()
   const cjk = tokenizer.bytes.map(bytes => CJK.test(utf8.decode(bytes)))
   const ends = [tokenizer.id('<|im_end|>'), tokenizer.id('</s>')]
-  let kvIds = [] // as in worker.js: a turn reads only what differs from the cache
+  let kvIds = []
 
   const answer = (messages, setup, random) => {
     const ids = prompt(tokenizer, messages, false)

@@ -33,6 +33,7 @@ The tests and benches read `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_M
 
 ## Rules
 
+- No comments in code (owner, 2026-12-06): no `//`, `/* */`, `<!-- -->` or `;;` in any code file, tests and benches included. The why goes in README.
 - Commits: Conventional Commits, body in Polish, no long dashes.
 - Never edit a test to make it pass; a wrong test goes back with evidence.
 - No server: `dist/index.html` must work as one static file. COOP and COEP headers only add threads.

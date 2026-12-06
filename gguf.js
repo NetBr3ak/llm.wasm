@@ -1,6 +1,3 @@
-// GGUF v3 reader: metadata and tensor directory. Tensor bytes are streamed by the engine.
-// Spec: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md
-
 export const Q8_0 = 8, F32 = 0
 
 const utf8 = new TextDecoder()

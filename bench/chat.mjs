@@ -1,6 +1,3 @@
-// Chat answers for a blind quality test (README, Chat quality): setups x conversations x 3 seeds through chat.js and
-// the engine, with the page's TOP head and sampling. Writes one JSON line per answer.
-// Usage: node bench/chat.mjs <out.jsonl> [setup ...]
 import { writeFileSync, appendFileSync } from 'node:fs'
 import { openEngine } from '../test/node-engine.mjs'
 import { prompt } from '../chat.js'
@@ -8,7 +5,7 @@ import { BATCH, LOGITS, sample } from '../engine.js'
 
 const S1 = "You are MiniCPM5, a 1B language model by OpenBMB, running offline in the user's web browser. Always reply in the language of the user's last message."
 const S2 = "Reply in the language of the user's last message."
-const S3 = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language." // the page's
+const S3 = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language."
 const S4 = "You are MiniCPM5 by OpenBMB, running in the user's browser."
 const SETUPS = {
   A: { system: null, block: false, think: false },
@@ -30,9 +27,8 @@ const CONVERSATIONS = [
   ['Who are you?'],
   ['Polecisz mi jakąś książkę?', 'A coś krótszego?'],
 ]
-const CJK = /[⺀-鿿가-힯＀-￯]/ // as in worker.js
-const SAMPLING = { think: { temperature: 0.9, topK: 50, topP: 0.95 }, fast: { temperature: 0.7, topK: 50, topP: 0.95 } } // as in worker.js
-// mulberry32: a seeded generator, so a run can be repeated answer for answer
+const CJK = /[⺀-鿿가-힯＀-￯]/
+const SAMPLING = { think: { temperature: 0.9, topK: 50, topP: 0.95 }, fast: { temperature: 0.7, topK: 50, topP: 0.95 } }
 const seeded = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
 const [out, ...only] = process.argv.slice(2)

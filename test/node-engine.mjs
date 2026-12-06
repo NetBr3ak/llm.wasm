@@ -1,4 +1,3 @@
-// Runs the engine in Node: thread 0 here, threads 1..n-1 in worker_threads (node-helper.mjs).
 import { createReadStream, readFileSync } from 'node:fs'
 import { Worker } from 'node:worker_threads'
 import { readHeader, plan, loadWeights, fillRope, Engine } from '../engine.js'

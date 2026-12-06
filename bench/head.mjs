@@ -1,7 +1,3 @@
-// The approximate LM head against the exact one, on real text: at each position, the worst rank (in the
-// approximate head's order) of the exact top k (the sampler's top-k). engine.js passes the TOP best rows on,
-// so the maximum must stay well under TOP. LLM_WASM_MODEL picks the model.
-// node bench/head.mjs <text file>... [--threads 4] [--positions 500] [--top 20]
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { openEngine } from '../test/node-engine.mjs'

@@ -1,16 +1,11 @@
-// Does the repeat penalty break tool calls (README, Repeats)? 2 chats that ask for DeepWiki-like tools (fake tools,
-// fake results) in 2 and 3 turns, 5 seeds each, through chat.js, mcp.js and the engine with the page's sampling.
-// A turn is right when one of its calls has the expected tool and repository. With "score": right turns, calls, and
-// malformed calls (an unknown tool, or a repository that is not owner/repo).
-// Usage: node bench/tools-repeats.mjs <out.jsonl> [setup ...]    node bench/tools-repeats.mjs score <file.jsonl> ...
 import { readFileSync, writeFileSync, appendFileSync } from 'node:fs'
 import { openEngine } from '../test/node-engine.mjs'
 import { prompt } from '../chat.js'
 import { BATCH, LOGITS, sample, repeats } from '../engine.js'
 import { system, calls } from '../mcp.js'
 
-const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language." // as in index.html
-const CJK = /[⺀-鿿가-힯＀-￯]/ // as in worker.js
+const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language."
+const CJK = /[⺀-鿿가-힯＀-￯]/
 const REPO = { repoName: { type: 'string', description: 'GitHub repository: owner/repo (e.g. "facebook/react")' } }
 const TOOLS = [
   { name: 'read_wiki_structure', description: 'Get a list of documentation topics for a GitHub repository', inputSchema: { type: 'object', properties: REPO, required: ['repoName'] } },
@@ -18,7 +13,6 @@ const TOOLS = [
   { name: 'ask_question', description: 'Ask any question about a GitHub repository', inputSchema: { type: 'object', properties: { ...REPO, question: { type: 'string', description: 'The question to ask about the repository' } }, required: ['repoName', 'question'] } },
 ]
 const RESULT = { 'facebook/react': '1. Overview\n2. Reconciler\n3. Hooks\n4. Server Components', 'vuejs/core': '1. Overview\n2. Reactivity\n3. Compiler\n4. Runtime', 'sveltejs/svelte': '1. Overview\n2. Compiler\n3. Runes\n4. Transitions' }
-// Each turn: the question, the tool and the repository a right call names.
 const CHATS = [
   [['Use read_wiki_structure for facebook/react, then name two of its topics.', 'read_wiki_structure', 'facebook/react'],
    ['Now the same for vuejs/core.', 'read_wiki_structure', 'vuejs/core'],
@@ -26,13 +20,11 @@ const CHATS = [
   [['Ask DeepWiki how hooks work in facebook/react.', 'ask_question', 'facebook/react'],
    ['Ask it the same about the composition API in vuejs/core.', 'ask_question', 'vuejs/core']],
 ]
-// When repeats() applies, from the ids said so far (the earlier answers and this one) and the id of <function.
 const SETUPS = {
-  R0: () => false, // no penalty: the page with tools
-  DRYA: () => true, // the penalty of a plain chat
-  DRYG: (said, call) => !said.includes(call), // DRYA until the answer writes <function
+  R0: () => false,
+  DRYA: () => true,
+  DRYG: (said, call) => !said.includes(call),
 }
-// mulberry32: a seeded generator, so a run can be repeated answer for answer
 const seeded = seed => () => { seed = seed + 0x6d2b79f5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
 function score(files) {
@@ -55,7 +47,7 @@ else {
   const cjk = tokenizer.bytes.map(bytes => CJK.test(utf8.decode(bytes)))
   const ends = [tokenizer.id('<|im_end|>'), tokenizer.id('</s>')]
   const call = tokenizer.id('<function')
-  let kvIds = [] // as in worker.js: a turn reads only what differs from the cache
+  let kvIds = []
 
   const answer = (messages, penalize, random) => {
     const ids = prompt(tokenizer, messages, false)

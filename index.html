@@ -129,7 +129,6 @@ code { font: 0.875em ui-monospace, Menlo, Consolas, monospace; padding: 0.1em 0.
 .thought summary { cursor: pointer; width: fit-content; }
 .thought > div { margin-top: 0.4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* The writing caret blinks while tokens arrive: it shows that the engine is working. */
 .caret {
   display: inline-block;
   width: 0.5em;
@@ -182,18 +181,15 @@ textarea:focus-visible { outline-offset: 0; }
 }
 </style>
 <script type="module">
-// The page: starts the engine thread from the inline engine script, drives it, and renders the
-// conversation as it streams. MCP servers (mcp.js) give the model tools; nothing about them is stored.
 
 const $ = id => document.getElementById(id)
 const [scroll, log, intro, input, send, status, think, clear, load, progress, alert] =
   ['scroll', 'log', 'intro', 'input', 'send', 'status', 'think', 'clear', 'load', 'progress', 'alert'].map($)
 
-const messages = [] // { role, text } and { role: 'tool', results }, the conversation (see chat.js)
-let mcp // mcp.js, imported on the first click on Tools: a page that never opens Tools never loads it
-const ROUNDS = 5 // tool calls the model may make for one question before it must answer
-let context, answer, draftTimer, busy = false, halted = false, rounds = 0 // answer: the reply being written, see startAnswer()
-// The model card names no system prompt. This one made answers better in a blind test (README, Chat quality).
+const messages = []
+let mcp
+const ROUNDS = 5
+let context, answer, draftTimer, busy = false, halted = false, rounds = 0
 const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language."
 const conversation = () => [{ role: 'system', text: mcp?.tools().length ? `${SYSTEM}\n\n${mcp.system()}` : SYSTEM }, ...messages]
 
@@ -209,7 +205,6 @@ function fail(title, text) {
   load.disabled = true
 }
 
-// Inline marks: **bold**, `code` and # headings; everything else stays plain text.
 function prose(text) {
   const block = el('div', '', 'prose')
   text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
@@ -220,10 +215,9 @@ function prose(text) {
   return block
 }
 
-// Code fences become pre blocks; an unclosed fence (still streaming) runs to the end.
 function blocks(text) {
   return text.split(/```[^\n]*\n?/).flatMap((part, i) => {
-    if (i % 2) return [Object.assign(el('pre', part.replace(/\n$/, '')), { tabIndex: 0 })] // keyboard users scroll it
+    if (i % 2) return [Object.assign(el('pre', part.replace(/\n$/, '')), { tabIndex: 0 })]
     const plain = part.replace(/^\n+|\n+$/g, '')
     return plain ? [prose(plain)] : []
   })
@@ -235,9 +229,9 @@ function render() {
   const open = /^\s*<think>/.exec(text), close = text.indexOf('</think>')
   thought.hidden = !open
   if (open) thought.lastChild.textContent = text.slice(open[0].length, close < 0 ? undefined : close).trim()
-  if (close >= 0 && !answer.folded) { answer.folded = true; thought.open = false } // the reply has started
+  if (close >= 0 && !answer.folded) { answer.folded = true; thought.open = false }
   const reply = (open ? (close < 0 ? '' : text.slice(close + 8).trimStart()) : text)
-    .replace(/<function name=[\s\S]*?(<\/function>|$)/g, '') // tool calls show in their own note, see useTools()
+    .replace(/<function name=[\s\S]*?(<\/function>|$)/g, '')
   body.replaceChildren(...blocks(reply))
   if (writing) (body.lastChild ?? body).append(el('span', '', 'caret'))
   if (stick) scroll.scrollTop = scroll.scrollHeight
@@ -262,19 +256,17 @@ function setBusy(on) {
   input.focus()
 }
 
-let calling // aborts the tool calls in progress
+let calling
 const stop = () => { halted = true; calling?.abort(); worker.postMessage({ type: 'stop' }) }
 const ask = () => worker.postMessage({ type: 'chat', messages: conversation(), think: think.checked })
-// Lets the engine read the message while it is typed; Send then has only the last words left to read.
 const draft = () => worker.postMessage({ type: 'draft', messages: conversation(), text: input.value.trim(), think: think.checked })
 
-// Runs the calls of the last answer on the MCP servers, then lets the model read the results and go on.
 async function useTools(todo) {
   status.textContent = `Calling ${todo.map(c => c.name).join(', ')}`
   calling = new AbortController()
   const { results, note } = await mcp.use(todo, calling.signal)
   log.append(note)
-  messages.push({ role: 'tool', results }) // also when stopped: the history matches the page
+  messages.push({ role: 'tool', results })
   if (halted) { status.textContent = 'Stopped.'; return setBusy(false) }
   startAnswer()
   ask()
@@ -292,7 +284,7 @@ function submit() {
   messages.push({ role: 'user', text })
   log.append(el('p', text, 'question'))
   startAnswer()
-  scroll.scrollTop = scroll.scrollHeight // a sent message is always in view; render() then follows from the bottom
+  scroll.scrollTop = scroll.scrollHeight
   setBusy(true)
   status.textContent = 'Reading your message'
   ask()
@@ -305,7 +297,7 @@ const handlers = {
     if (cached) start()
   },
   progress({ loaded, total }) {
-    if (!total) { // no content-length header
+    if (!total) {
       status.textContent = `${Math.round(loaded / 1e6)} MB`
       return
     }
@@ -321,7 +313,6 @@ const handlers = {
     status.textContent = `Ready in ${seconds(ms)} on ${threads === 1 ? '1 thread' : `${threads} threads`}${fromCache ? ', loaded from this browser' : ''}.`
   },
   note({ text }) { status.textContent = text },
-  // The engine read nothing: the question goes back to the input, to be shortened, with what followed it.
   refused({ text }) {
     input.value = messages.splice(messages.findLastIndex(m => m.role === 'user'))[0].text
     const range = new Range()
@@ -332,9 +323,8 @@ const handlers = {
     setBusy(false)
     status.textContent = text
   },
-  // Errors are final: a pass may have stopped half way, so only a reload starts clean.
   error({ text }) {
-    worker.terminate() // ends a download in progress and the helper threads, and frees the model memory
+    worker.terminate()
     input.disabled = send.disabled = true
     log.setAttribute('aria-busy', false)
     if (answer?.writing) { answer.writing = false; render() }
@@ -359,9 +349,9 @@ const handlers = {
     const todo = mcp?.tools().length && !halted ? mcp.calls(answer.text) : []
     if (todo.length && rounds++ < ROUNDS) { render(); return useTools(todo) }
     setBusy(false)
-    draft() // the next turn reads this answer again (without its thinking): do it now
+    draft()
     status.textContent = `${todo.length ? `Stopped after ${ROUNDS} rounds of tool calls. ` : ''}Read ${count(prefill.tokens)} in ${seconds(prefill.ms)}, wrote ${decode.tokens} at ${rate(decode.tokens, decode.ms)}. Context: ${used} of ${context} tokens.`
-    render() // last: the status above may wrap to a second line and move the bottom
+    render()
   },
 }
 
@@ -376,13 +366,13 @@ $('composer').addEventListener('submit', e => { e.preventDefault(); submit() })
 input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
   e.preventDefault()
-  if (!busy) submit() // Enter never stops an answer; the Stop button and Escape do
+  if (!busy) submit()
 })
 input.addEventListener('input', () => {
   clearTimeout(draftTimer)
-  if (!busy) draftTimer = setTimeout(draft, /\s$/.test(input.value) ? 0 : 300) // a finished word reads at once
+  if (!busy) draftTimer = setTimeout(draft, /\s$/.test(input.value) ? 0 : 300)
 })
-think.addEventListener('change', () => context && !busy && draft()) // the template tail depends on it
+think.addEventListener('change', () => context && !busy && draft())
 addEventListener('keydown', e => { if (e.key === 'Escape' && busy) stop() })
 load.addEventListener('click', start)
 clear.addEventListener('click', () => {
@@ -395,14 +385,9 @@ clear.addEventListener('click', () => {
 
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
-  mcp.panel($('tools'), () => context && !busy && draft()) // the tools are in the prompt: read them now
+  mcp.panel($('tools'), () => context && !busy && draft())
 }, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page to try again.` }), { once: true })
 
-// Threads share memory only in a cross origin isolated page. Hosts that cannot send COOP and COEP
-// (GitHub Pages) get them from sw.js: the first visit registers it and reloads once, through it. If the
-// page is still not isolated after that, or service workers are off, the engine runs on one thread. The
-// engine starts only after that choice, so a load never begins in a page about to reload.
-// Half the cores: on the M2 a fifth thread lands on an efficiency core and slows every pass.
 const threads = crossOriginIsolated ? Math.max(1, navigator.hardwareConcurrency >> 1) : 1
 const url = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }))
 let worker

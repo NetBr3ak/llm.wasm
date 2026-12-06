@@ -1,7 +1,3 @@
-// The chat template in chat.js against HF: the same conversations rendered with chat_template.jinja (jinja2
-// sandbox, as apply_chat_template) and tokenized with tokenizer.json, for openbmb/MiniCPM5-1B (2026-12-06).
-// The tools system message comes from mcp.js. A control token typed into a tool result stays text here (HF
-// would read it as the token), so the fixture encodes that one result plainly.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { openSync, readSync, readFileSync } from 'node:fs'

@@ -1,5 +1,3 @@
-// Dev server for dist/. COOP and COEP make the page cross origin isolated, so the engine can share its
-// memory with more threads. PLAIN=1 leaves them out, like GitHub Pages: then sw.js adds them.
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 
