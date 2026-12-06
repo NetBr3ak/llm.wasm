@@ -8,7 +8,7 @@ product
 Developers and technical people who open a link to see whether a real language model can run in a browser tab, with no server and no install. They sit at a laptop or desktop; some try it on a phone. They watch the speed while it answers and compare it with what they know (cloud chat, llama.cpp, other WebGPU or WebAssembly demos).
 
 ## Product Purpose
-A chat with MiniCPM5 1B that runs on the visitor's own processor: hand-written WebAssembly, 8-bit weights, all performance cores, one 1.15 GB download kept in the browser. It exists to show what minimal, exact engineering does: a page of a few kilobytes plus the weights, answering at tens of tokens per second. Success: the visitor gets a fluent answer within seconds of the model loading, sees the live speed, and trusts the numbers because they are measured on their own machine.
+A chat with Qwen3.5-2B that runs on the visitor's own machine: llama.cpp in WebAssembly (wllama 4.0.0), the GPU through WebGPU, 4-bit weights, one 1.21 GB download kept in the browser (668 MB more for the first image). It exists to show what minimal, exact engineering does: a page of a few kilobytes plus the weights, answering at 10 to 20 tokens per second on an Apple M2. Success: the visitor gets a fluent answer within seconds of the model loading, sees the live speed, and trusts the numbers because they are measured on their own machine.
 
 ## Brand Personality
 Precise, quiet, fast. The interface states facts (sizes, speeds, threads) in plain words and lets the speed of the answer carry the impression. No hype words.

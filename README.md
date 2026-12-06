@@ -1,136 +1,123 @@
 # llm.wasm
 
-Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://llm-wasm.vercel.app/
+Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab: https://llm-wasm.vercel.app/
 
-The app is one HTML file, `dist/index.html`: 30,669 bytes as Vercel builds it. Vercel sends it as 12,457 bytes: `build.mjs` writes `index.html.br` with Brotli at quality 11, and `vercel.json` serves it to every browser that accepts Brotli. A browser without Brotli gets 14,291 bytes of gzip (curl, 2026-12-06). Vercel's own Brotli sent 14,839 bytes for the same file, more than gzip -9 (14,265 bytes, node:zlib). A build on a Mac is 8 bytes longer: its zlib packs the WebAssembly differently, and the minifier then picks other short names. Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+The page is one HTML file, `dist/index.html`: 17,473 bytes, 7,221 bytes with gzip and 6,261 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-07). Vercel sends the Brotli copy to every browser that accepts Brotli (`vercel.json`). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+
+What a first visit downloads (sizes on 2026-12-07, transfer sizes from curl):
+
+| File | From | Size |
+|---|---|---|
+| The page | Vercel | 6,261 bytes with Brotli |
+| wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
+| wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
+| `Qwen3.5-2B-Q4_0.gguf` | Hugging Face | 1,214,873,856 bytes |
+| `mmproj-F16.gguf`, only with the first image | Hugging Face | 668,227,264 bytes |
+
+Both model files come from `unsloth/Qwen3.5-2B-GGUF` at revision `f6d5376be1edb4d416d56da11e5397a961aca8ae`. wllama keeps them in the browser's Origin Private File System (OPFS), so the next visit loads them from disk.
 
 ```sh
 npm ci
-npm start        # builds dist/index.html, serves it at http://127.0.0.1:8080 with COOP and COEP
-npm test         # build, then kernels, engine, tokenizer, chat template, the model (LLM_WASM_MODEL), page
+npm start        # builds dist/, serves it at http://127.0.0.1:8080 with COOP and COEP
+npm test         # build, then the page size and URL checks and the helper tests (no network)
 ```
 
-Needs WebAssembly relaxed SIMD and async iteration of streams: Chrome or Edge 124+, Firefox 145+. Safari has relaxed SIMD only behind a flag; the page says so instead of failing silently. The engine takes 1.21 GB of memory (from its memory plan in `engine.js`), nearly all of it the weights: MiniCPM5 has 2 key-value heads, so the int8 KV cache for 4,096 tokens is 53 MB.
+wllama needs WebAssembly exceptions and SIMD. The page checks both before it starts and shows a card if one is missing. For browsers without JSPI or relaxed SIMD, wllama loads its compat build (`@wllama/wllama-compat@4.0.0`, also from jsDelivr). A browser without WebGPU runs the model on the processor, and the page says that answers will come slowly. Only Chromium was tested (below).
 
-Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Vercel sends both (`vercel.json`). A host without them gets one thread. A push to `main` deploys: Vercel runs `npm ci` and `node build.mjs`. `PLAIN=1 npm start` serves without the headers.
+Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Vercel sends both (`vercel.json`), and jsDelivr and Hugging Face send the CORS headers that `require-corp` asks for. A host without the two headers gets one thread. A push to `main` deploys: Vercel runs `npm ci` and `node build.mjs`. `PLAIN=1 npm start` serves without the headers.
+
+## Why wllama comes from jsDelivr
+
+The page is on Vercel's free Hobby plan. A Hobby team that sends more than 100 GB in a month is paused for about 30 days, and the same team serves the company site. The wasm is 2.35 MB with Brotli, so serving it from Vercel would use up 100 GB at about 42,000 new visitors a month. jsDelivr serves npm packages for free.
+
+An import map pins `index.min.js` by its sha384 hash, and the browser refuses a file that does not match: with a wrong hash the page showed "The engine did not load." (tested 2026-12-06). The wasm is loaded by URL at the exact version.
+
+## Images
+
+Qwen3.5-2B reads images. Attach one with the Image button, by paste or by drop. The vision part of the model (`mmproj-F16.gguf`, 668 MB) is not in the first download. When you attach the first image, the page says that sending it starts a 668 MB download. On Send it checks free space, downloads the file with a progress bar and loads the model again with the vision part; the weights come back from OPFS. Later visits load both.
+
+The image decoder in llama.cpp (stb_image) does not read WebP or AVIF, so the page redraws every image as PNG, at most 1,024 px on its longer side. llama.cpp then gives each image at most 512 tokens (`image_max_tokens`). With 1,024 tokens a large photo took more than twice as long to read and the answer was no better (measured below).
 
 ## Tools (MCP)
 
-Tools connects the model to MCP servers over Streamable HTTP. Type a server's address and press Connect: the page sends `initialize`, lists the tools and puts them in the system turn, as the MiniCPM5 chat template does. When an answer holds a call (`<function name="...">`), the page runs it on the server, shows the result in a "Used ..." note and lets the model read it, at most 5 rounds for one question. A result longer than 4,000 characters is cut, and a server whose tool descriptions would take more than 8,000 characters (about half the context) is refused.
+Tools connects the model to MCP servers over Streamable HTTP. Type a server's address and press Connect: the page sends `initialize`, lists the tools and passes them to wllama as OpenAI function tools (name, description, and the MCP `inputSchema` as parameters). When the model calls a tool, the page runs the call on the server, shows the result in a "Used ..." note and sends it back as a `tool` message, at most 5 rounds for one question. A result longer than 4,000 characters is cut. A server whose tool list is longer than 8,000 characters as JSON is refused.
 
-Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-06 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `read_wiki_structure` and answered from its result, in Chromium 156 and Firefox 157. The client and the panel are `dist/mcp.js` (2,891 bytes with gzip); the page imports it only on the first click on Tools.
+Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-07 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `read_wiki_structure` and answered from its result, in headless Chromium. The client and the panel are `dist/mcp.js` (2,263 bytes with gzip). The page imports it only on the first click on Tools.
 
-What a tool returns goes into the model's context. It is encoded as text, so it cannot open or close a turn, but a server can still write instructions into a result. Connect servers you trust.
+What a tool returns goes into the model's context as text. llama.cpp reads the whole prompt with special tokens turned on, so a tool result, or a message you type, that contains `<|im_start|>` or `<|im_end|>` can open or close a turn. A server can also write instructions into a result. Connect servers you trust.
 
 ## How it works
 
 | File | Role |
 |---|---|
-| `llm.wat` | All math: int8 matmul, quantisation, RMSNorm, RoPE, softmax, SwiGLU, Walsh-Hadamard. Assembled by `build.mjs` (wabt). |
-| `engine.js` | Memory plan, GGUF streaming loader, the forward pass, sampling. |
-| `worker.js` | The engine thread: as the leader it downloads the model, keeps the chat template and the KV cache, and samples; as a helper it only runs forward passes. |
-| `gguf.js`, `tokenizer.js` | GGUF v3 parser; BPE with the Llama 3 pre-tokenizer of MiniCPM5, tested token for token against Hugging Face tokenizers. |
-| `chat.js` | The MiniCPM5 chat template as token ids, without a Jinja engine. |
-| `mcp.js` | MCP client over Streamable HTTP, the template's tools block, the model's tool calls and the Tools panel. |
-| `index.html` | The page source, CSS and script inline. No framework, no web font, no request but the model until you open Tools. |
-| `build.mjs` | Assembles `llm.wat`, bundles `worker.js` with the wasm (deflated, then base64) and writes `dist/index.html` and `dist/mcp.js`, minified by esbuild, then terser. |
+| `index.html` | The page source, CSS and script inline: loads wllama, holds the chat, the images and the speed line. No framework, no web font. |
+| `history.js` | Two small functions: how many old turns to drop so the prompt fits, and how to join streamed `tool_calls` pieces. |
+| `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
+| `build.mjs` | Minifies the CSS and bundles the script with esbuild, then writes `dist/index.html`, `dist/mcp.js` and Brotli 11 copies of both. |
+| `serve.mjs` | Local server with COOP and COEP. |
+| `vercel.json` | The two headers and the routes that send the Brotli copies. |
 
-- Weights stay Q8_0 (int8, one f16 scale per 32 values), and activations are quantised to int8 the same way. `i32x4.relaxed_dot_i8x16_i7x16_add_s` needs its second operand in 0..127, so the kernel passes `|x|` and moves the sign of `x` onto the weight (`(w ^ m) - m`). The result is exact and deterministic.
-- Every thread runs the same forward pass over one shared `WebAssembly.Memory`; threads exchange no messages. Matrix rows go out in chunks through `Atomics.add` counters, so fast cores take more. A barrier spins, then sleeps. Logits are bit-identical for 1 and 3 threads, and for batched and one-by-one prefill (`test/minicpm5.test.mjs`).
-- The KV cache is int8. On mean KLD it is 2 % below the q8_0 cache of llama.cpp (table below). The rotation came with Qwen3 0.6B, the first model: its `k_norm` had channels with gains up to 96, so a plain per-32 int8 block crushed the small key values (KLD 0.0376, against 0.00565 with the rotation). Keys and queries are rotated by the same orthonormal Hadamard matrix before quantisation; scores do not change, and the outliers spread over all 128 dimensions. Values are rotated too, and the attention output is rotated back. This is the rotation idea of QuaRot (Ashkboos et al., 2024), applied at run time with no calibration.
-- Tensors are repacked into their final place as bytes arrive; there is no second copy of the whole file in memory.
-- The LM head has two stages. An approximate pass scores all 130,560 rows from the high 4 bits of each weight; the 512 best rows then get their exact logits, the same bits a full pass gives. Sampling keeps the top 50, and over 1,000 positions of English text from three project documents the exact top 50 ranked at most 268th in the approximate order (`node bench/head.mjs --top 50`, 2026-12-06). In Node the head took 0.64 to 0.92 ms per token with 512 rows and 0.12 to 0.26 ms with 128.
-- The KV cache is reused up to the longest common prefix, so a follow-up message reads only its new tokens.
-- The engine reads a message while it is typed: after each finished word, or 300 ms after the last keystroke, the page sends the draft, and the leader runs the whole prompt that Send would make (history, message, template tail) through the model without computing logits. If you pause before Send, Send then reads only one new token. It also reads the last answer again right after it ends, because the next prompt carries that answer without its thinking. A newer draft or Send cuts a draft between two passes of 32 tokens; Stop is a message too, and the leader yields to its message queue after every pass.
-- The page starts the engine thread from a Blob of its own inline script, and the leader starts the helpers from the same Blob URL.
+- Load settings: `n_ctx` 16384, `n_parallel` 1, `kv_unified` false. Flash attention, batch sizes and cache types stay at wllama's defaults. One chat needs one slot. With wllama's defaults (4 slots, one shared cache) llama.cpp warns that flash attention falls back to the processor; with one slot the warning is gone. The key-value cache in f16 takes 12 KiB per token on the 6 attention layers of this hybrid model, so 192 MiB at 16,384 tokens (from the GGUF metadata).
+- Sampling follows the model card, per request, with the OpenAI field names that llama-server reads. All four modes use `top_k` 20 and `min_p` 0:
+
+  | Mode | temperature | top_p | presence_penalty |
+  |---|---|---|---|
+  | Text | 1.0 | 1.0 | 2.0 |
+  | Text with an image in the chat | 0.7 | 0.8 | 1.5 |
+  | Think first, text | 1.0 | 0.95 | 1.5 |
+  | Think first, with an image | 0.6 | 0.95 | 0 |
+
+- Think first sends `chat_template_kwargs: { enable_thinking: true }`. The reasoning streams into a block above the answer, which folds when the answer starts. Only the answer goes into the history.
+- Stop (the button or Escape) aborts the request through an `AbortController`. wllama checks the signal between steps, so the model stops after at most one more token or one prompt batch.
+- llama.cpp keeps the prompt cache between turns, and the page sends earlier messages byte for byte the same each time. A new turn still reads the previous answer again: the chat template ends the prompt with an empty `<think>` block, but writes earlier answers without it, so the cache stops matching where the last answer starts.
+- Before each request, the page counts the tokens of every turn (wllama's tokenizer, 5 more per message for the template, 512 per image). It drops the oldest turns until the history fits in 16,384 tokens minus the system turn, the tool list and 4,096 for the answer. A single message that does not fit is refused, and its text and image go back into the input.
+- Load uses `loadModelFromUrl` with the plain `resolve/<revision>/<file>` URLs. Before the first download the page asks for persistent storage (`navigator.storage.persist()`) and checks free space (`navigator.storage.estimate()`). "Remove the downloaded model" clears wllama's cache and reloads the page.
+- The speed line shows the live writing speed. After each answer it shows the tokens written, the writing and reading speed and the context used, from llama.cpp's `timings`.
 
 ## Measurements
 
-Apple M2 (4 performance and 4 efficiency cores, 8 GB).
+Apple M2 (4 performance and 4 efficiency cores, 8 GB), headless Chromium (Playwright 1.64.1, chrome-headless-shell 1248) with `--enable-unsafe-webgpu --use-angle=metal --enable-features=Metal`, the model from OPFS.
 
-### MiniCPM5 1B, 2026-12-06
+### Settings sweep, 2026-12-06
 
-Quality against the F16 model (OpenBMB's `MiniCPM5-1B-F16.gguf`): wikitext-2 test, 20 chunks of 512 tokens, 5,100 tokens scored, base file from `llama-perplexity --kl-divergence-base`. Ours with `node bench/kld.mjs base.kld 4`; llama.cpp (build 10964) with `llama-perplexity --kl-divergence -ngl 0 --no-op-offload -fa on -t 4` on the same base file.
+Method: wllama 4.0.0 from jsDelivr. Each run loaded the model, wrote a 128- or 256-token greedy answer to "Opowiedz krótko o historii Krakowa." and then read a 777-token prompt with a 64-token answer. Another session compiled Rust on the same Mac during the runs (load average 3 to 9.4).
 
-| Engine | Weights | KV cache | Mean KLD | Same top token | PPL ratio |
-|---|---|---|---|---|---|
-| llama.cpp CPU | Q8_0 | f16 | 0.00194 | 96.94 % | 1.0047 |
-| llama.cpp CPU | Q8_0 | q8_0 | 0.00232 | 96.37 % | 1.0021 |
-| llm.wasm | Q8_0 | int8, Hadamard | 0.00227 | 96.61 % | 1.0031 |
+- The Mac throttles. After 2 minutes of rest, the page's settings wrote 20.7 to 21.1 tokens/s and read 119 to 135 tokens/s. Under sustained load every setting settled at 13 to 16 and 76 to 90. Differences between settings were smaller than the spread between rounds of one setting.
+- Interleaved medians of 3 rounds: Q4_0 wrote 14.4 to 14.6 tokens/s and read 81.6 to 86.9 tokens/s with different slot counts, batch sizes and flash attention settings. Q4_K_S wrote 13.1 and read 76.4; IQ4_NL wrote 13.5 and read 79.4. The page uses Q4_0.
+- Without COOP and COEP (one thread) the GPU path was as fast: 21.3 tokens/s after a rest, against 20.7 with threads. The page keeps the headers because threads speed up the processor path.
+- Speculative decoding with the MTP head (`unsloth/Qwen3.5-2B-MTP-GGUF`): greedy, 115 of 277 drafts were accepted; with the card's sampling, 71 of 365. Writing fell to 5.2 to 8.2 tokens/s, against 13 to 14 without it.
+- Prompt cache: the second turn after the 777-token prompt reused 773 tokens and read 61 new ones. Its first token came after 1.1 to 1.6 s.
+- Load from OPFS took 3.5 to 6 s. The first load with the 1.2 GB download took 21.7 to 23.4 s on this connection.
 
-Speed, 4 threads, Node 26, `node bench/ab.mjs . . 3`: the same checkout as both versions, so each row has two medians of 3 runs. Decode uses the page's TOP head. Load average 3.4 to 6.8 (other work on the machine):
+### The page, 2026-12-07
 
-| Case | Tokens/s |
+Method: `dist/` of this commit at `http://127.0.0.1:4320` with COOP and COEP, one scripted visit. Load average 4 to 6.5: another session's browser and a code indexer were using the processor, so the speeds are below the sweep's.
+
+| Step | Result |
 |---|---|
-| Prefill, 17 tokens | 122 and 143 |
-| Prefill, 500 tokens | 128 and 121 |
-| Prefill, 1,500 tokens | 89 and 92 |
-| Decode, 64 tokens after 100 | 47 and 59 |
-| Decode, 64 tokens after 2,000 | 39 and 37 |
+| Load from OPFS | "Ready in 4.7 s." |
+| "Opowiedz krótko o historii Krakowa." | First text after 1.2 s. Read 36 tokens at 50.8 tokens/s, wrote 172 at 10.5 tokens/s (the live speed started at 18.3 and fell). |
+| Think first: "Ile to jest 17 razy 23? Odpowiedz krótko." | Read 201 tokens at 51.9 tokens/s (3.9 s; the previous answer again, see How it works). Wrote 1,123 tokens with the reasoning at 11.6 tokens/s, 101 s in all. Answer: 391, which is right. |
+| Escape during a long story | The page was idle at the first check after the key, 0.4 s later. |
+| New chat | Empty log, the intro back. |
+| First image (300 x 241 px) | 20.9 s from Send to the end of the answer, with the 668 MB download and the reload. Read 113 tokens at 54.8 tokens/s, wrote 48 at 19.9 tokens/s. |
+| Follow-up on the image | Read 69 tokens at 78.1 tokens/s, wrote 106 at 16.2 tokens/s. |
+| DeepWiki, asked about facebook/react | Connected with 3 tools. The model called `read_wiki_structure` and answered from it; the last round read 452 tokens at 112.6 tokens/s. |
 
-Earlier Node runs, during a cargo build, read prompts at 65 to 81 tokens/s. In the browser, first MiniCPM5 build: Chromium 156 (Playwright) wrote 5 answers of 25 to 118 tokens at 31.1 to 61.5 tokens/s and read a tool result of 1,525 tokens at 72 tokens/s; Firefox 157 wrote answers of 502 and 625 tokens at 22.1 to 32.7 tokens/s. Their machine load was not recorded.
+The console showed only llama.cpp's load messages. One of them says that Qwen-VL models need at least 1,024 image tokens for grounding tasks (finding where things are in an image); the page caps images at 512 (below). axe-core 4.14.0 found no violations at 1,280 and 375 px with the chat and a tool note on screen.
 
-Attention goes out by query head (16 work units), not by KV head: MiniCPM5 has only 2 KV heads, so before the split 2 of 4 threads attended and 2 waited. Both versions in one process on one set of weights, passes alternating (`node bench/ab.mjs <worktree of the commit before> . 5`, 2026-12-06, load average 4 to 11): decode with the TOP head at 2,000 tokens of context went from 21.1 to 30.9 tokens/s (median of 5 paired ratios +45 %; a second run +40 %). The run of the table above is the control: the same code against itself gave paired ratios of 0.94 to 1.08 for that row, so the gain is real. Prefill of 1,500 tokens was faster in all 6 pairs (median +9.7 %), but the control spread for that row is 0.87 to 1.26; prompts of 17 and 500 tokens and decode at 100 tokens changed inside the noise.
+Image tokens, in a separate run with a 1,024 x 1,024 photo (load average 6 to 11, so slower than above): with `image_max_tokens` 512 the prompt was 525 tokens and took 16.5 s to read. With 1,024 it was 1,065 tokens and took 38.3 s, and the answer was one word. The page uses 512.
 
-Load: first visit with the 1.15 GB download, 18.2 s in Chromium 156 and 16.3 s in Firefox 157 (depends on the connection); from the browser cache 1.7 to 2.3 s in Chromium and 5.5 s in Firefox. Both on 4 threads, axe-core with no violations at 1280 and 375 px (Tools panel open too), no console errors.
+### Answers in Polish, 2026-12-07
 
-### Chat quality, 2026-12-06
-
-A user chat went wrong: "Hi!" got a reply in Chinese, and "Kim jesteś?" ("Who are you?") got "Hi! 😊". The engine is not the cause: the prompt ids match those of llama.cpp (llama-server, same GGUF) and so do the first-token probabilities. MiniCPM5 1B is trained on English and Chinese only (model card), so it drifts into Chinese and writes poor Polish.
-
-Test: `node bench/chat.mjs <out.jsonl>` writes 39 answers per setup: 13 questions (10 in Polish or in a Polish chat, 3 in English) in 9 conversations, each with 3 seeds, the page's sampling and TOP head. Two Claude Opus 5.5 judges scored each answer alone, blind (answers shuffled, setup hidden): reply in the user's language (0 or 1), right answer (0 to 2), fluency (0 to 2). They gave the same three scores to 184 to 195 of 195 answers in round 1 and to 115 of 117 in round 2. Setup C was judged in both rounds: answer 0.71, then 0.72.
-
-| Setup | Answer | Fluency | Language | Answers with Chinese | Tokens per answer |
-|---|---|---|---|---|---|
-| A: no system prompt, as before | 0.50 | 0.95 | 0.62 | 8 of 39 | 81 |
-| B: Chinese, Japanese and Korean tokens blocked | 0.46 | 1.03 | 0.77 | 0 | 78 |
-| C: B and a long prompt (S1) | 0.71 | 1.24 | 0.62 | 0 | 61 |
-| C3: B and a short prompt, the page now | 0.67 | 1.18 | 0.72 | 0 | 44 |
-| C4: B and the short prompt without "Reply in the user's language" | 0.71 | 1.38 | 0.56 | 0 | 68 |
-
-The prompts are in `bench/chat.mjs`. S1 made the page 14,604 bytes with gzip, over the budget, so the page has C3. With thinking on (S1, T 0.9) the answer score was 0.67 and answers took 266 tokens; a prompt with only the language rule scored 0.53.
-
-English questions got 2.00 of 2 in C, D, E and C3, 1.94 in C4, 1.56 in A. Polish questions got 0.08 to 0.33 in every setup: the model often answers them in English (round 1: 0.35 for those answers) or in broken Polish (0.07). A blocked token is only allowed when the user writes Chinese, Japanese or Korean characters.
-
-### Repeats, 2026-12-06
-
-Another user chat went wrong. The model answered "dgf" with "I'm sorry, but I don't have any information about "dgf". Could you please provide more details?", gave the same answer with only the quoted word changed to "Siemka", "Co?" and "Do you speak polish?", and copied it word for word for "Nie" and "no". MiniCPM5 copies its own earlier answers.
-
-The page now holds it back with DRY (p-e-w, text-generation-webui pull request 5677, with the values its author recommends): a token that would extend a run of n >= 2 tokens already written in an answer loses 0.8 x 1.75^(n - 2) of its logit. It reads only the model's answers (the earlier ones and the one being written), so quoting the user costs nothing, and it changes only the 512 candidates of the TOP head. It adds nothing inside a code block, while thinking, or when tools are connected (below).
-
-Test: `node bench/repeats.mjs <out.jsonl> [setup ...]` runs 10 chats of 3 to 6 turns (the two user chats, this one and the one of Chat quality, and 8 more, 2 of them in Polish), 3 seeds each, with the page's system prompt, token block, sampling and cache reuse: 111 answers per setup, 81 of them after an earlier answer. `node bench/repeats.mjs score <file.jsonl> ...` counts the copies: answers equal to an earlier answer of their chat, and the share of an answer's 4-word runs found in earlier answers. The two judges of Chat quality scored four setups blind with its rubric, where an answer that repeats an earlier one gets answer 0. They gave the same three scores to 386 of 444 answers. The committed bench gave the same 111 answers for R0 and for DRYA as the experiment's script.
-
-| Setup | Exact copies (of 81) | 4-word runs copied | Answer | Fluency | Language | Tokens per answer |
-|---|---|---|---|---|---|---|
-| R0: no penalty, as before | 19 | 46 % | 0.86 | 1.64 | 0.77 | 43.6 |
-| P15: presence penalty 1.5 | 6 | 15 % | 1.03 | 1.57 | 0.82 | 44.0 |
-| DRY over the whole context | 0 | 7 % | 1.08 | 1.60 | 0.75 | 35.0 |
-| DRYA: DRY over the answers only, the page | 0 | 6 % | 1.09 | 1.63 | 0.78 | 36.3 |
-
-Not judged: presence penalty 0.5 and 1.0 (18 and 13 exact copies), repetition penalty 1.2 (no copies, but answers grew to 58 tokens and 8 of 111 stopped at the limit of 160) and temperature 0.9 without a penalty (20 copies).
-
-With DRYA, answers after the first turn went from 0.62 to 0.93; first answers stayed at 1.50. English questions went from 1.17 to 1.46 and Polish ones from 0.24 to 0.31: the penalty stops the copies, not the poor Polish.
-
-What it costs:
-
-- A repeat the user asks for. `bench/repeats.mjs` also runs 2 chats that ask for one, 3 seeds each; `score` leaves them out. Asked to show a function again "unchanged", R0 kept it in 3 of 3 seeds and DRYA in 0 of 3 (renamed, reformatted, or turned into broken TypeScript). So the page adds no penalty inside a code block (setup DRYC: 3 of 3). No answer of the 10 chats has a code block, so there DRYC gives the same answers as DRYA. Asked to say a list or an answer again, word for word, R0 copied 84 % of the earlier 4-word runs and the page 19 %: such a repeat comes back reworded.
-- Tool calls. `node bench/tools-repeats.mjs <out.jsonl>` runs 2 chats with three fake DeepWiki tools, 5 seeds each, 25 turns. Without the penalty, 25 of 25 turns called the right tool for the right repository. With DRYA, 21 did: in 4 turns the model wrote about the tool of the turn before, was held back from its name, and called `read_wiki_contents` instead of `read_wiki_structure`. 2 of its 26 calls were malformed (a repository with a leading space, a tool name with an extra "s"). With no penalty after the first `<function` token, 0 of 28 calls were malformed, but still only 21 turns were right. So the page adds no penalty when tools are connected.
-- Thinking: not measured, and the answer after thinking restates its draft, so no penalty there either.
-- Bytes: the penalty and its exceptions add 154 bytes with gzip. Shorter texts on the page, more names shortened by the minifiers, two terser options and three tags fewer in the head (`<meta name="color-scheme">`, which the stylesheet sets, `og:image:alt` and the JSON-LD `description`) paid for them: the page went from 14,564 to 14,356 bytes.
-
-### Qwen3 0.6B, the first model, until 2026-12-06
-
-The engine ran Qwen3 0.6B before MiniCPM5. Its measurements (quality, speed in Node, Chrome and Firefox, load) are in the README of commit 16c133a.
+Qwen3.5-2B writes weak Polish. Test: 2 Polish questions (the history of Kraków, how photosynthesis works), 3 seeds, 160 tokens, four sampling settings, judged by one reader (Claude Opus 5.5), not blind. With temperature 1.0 and top_p 1.0 (the card's text values), all 12 answers had made-up words ("Fotosymteza", "Wyjaśnajmy"), with presence penalty 2.0 and with 0. With temperature 0.7 and top_p 0.8, 5 of 12 had them. Facts about Kraków were wrong in most answers at every setting.
 
 ## Not used, and why
 
-Recent work on small and efficient models is mostly about training (TRM, NSA, DSA, MTP, Engram) or needs a draft model or calibration data (SpecVocab, AdaptiveSpec, BoA). None of it changes an existing 1B checkpoint at run time, so none is in the engine. What is in: block quantisation, a quantised KV cache, and rotation against outliers.
+- MTP speculative decoding: measured slower (above).
+- Q4_K_S and IQ4_NL: measured slower than Q4_0 (above).
+- Reading ahead, as the hand-written engine of the earlier version did: it read a message while it was typed, and read the last answer again as soon as it ended. With wllama, Stop and a new message would wait for a whole prompt batch, and the gain was not measured.
+- A worker of the page's own: wllama runs its own.
+- Serving wllama from Vercel: the transfer limit (above).
 
-Web performance techniques considered and left out:
-
-- Server, TCP and Linux tuning: there is no server. [llm.asm](https://github.com/alesha-pro/llm.asm) is x86-64 NASM and NVIDIA SASS, which a browser cannot run. Its ideas (int8 matmul, fused passes, no framework) are in `llm.wat`.
-- `overflow-anchor` to keep the chat at the bottom: in Chrome 158 the anchor did not hold from an empty log (`scrollTop` stayed 0), so the page scrolls in script.
-- `content-visibility: auto` on messages: the 4,096-token context holds a few dozen messages, too little layout to gain from skipping it.
-- A BYOB reader that streams the download straight into the wasm memory: `read(view)` rejects a view of shared memory, and the loader repacks every block through a staging buffer anyway.
-- A preconnect to Hugging Face: the model URL redirects to a CDN host, and one saved handshake is under 1 % of the 16.3 s first load.
-- A matmul kernel for 2 rows x 2 tokens per inner loop, which shares each weight, sign and activation load between two dot products: 14 to 19 % more multiply-adds per second on one core with the same bits (a scratch benchmark outside the repository, 2026-12-06), but it adds 2,435 bytes of wasm and makes the page 15,104 bytes with gzip, over the 14,599 of the first flight.
+The earlier version had its own WebAssembly engine (`llm.wat`, MiniCPM5 1B). Its design and measurements are in the README of commit 41acf8e.

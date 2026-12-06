@@ -1,38 +1,34 @@
 # llm.wasm
 
-MiniCPM5 1B chat in the browser, with optional MCP tools: hand-written WebAssembly (`llm.wat`), JS engine, no framework. Public repository `NetBr3ak/llm.wasm`, served by Vercel (project `llm-wasm`, https://llm-wasm.vercel.app/): a push to `main` deploys. README has the design and the measured numbers (each with method and date).
+Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wllama 4.0.0 (llama.cpp in WebAssembly, WebGPU when the browser has it), no framework. Public repository `NetBr3ak/llm.wasm`, served by Vercel (project `llm-wasm`, https://llm-wasm.vercel.app/): a push to `main` deploys. README has the design and the measured numbers (each with method and date).
 
 ## Commands
 
 ```sh
-npm test                                  # build, then node --test test/ (29 tests)
-npm start                                 # build, serve dist/index.html with COOP and COEP on 127.0.0.1:8080
-PLAIN=1 npm start                         # the same without the headers: one thread
-node bench/kld.mjs <base.kld> 4 [chunks]  # KLD against F16, same numbers as llama-perplexity
-node bench/head.mjs --top 50             # worst rank of the exact top 50 in the approximate LM head (TOP in engine.js)
-node bench/ab.mjs <root A> <root B> [5]  # speed of two engine checkouts in one process, passes alternating (robust to load); both run B's llm.wasm
+npm test            # build, then node --test test/ (7 tests, no network, no model)
+npm start           # build, serve dist/ with COOP and COEP on 127.0.0.1:8080
+PLAIN=1 npm start   # the same without the headers: wllama runs on one thread
 ```
 
-The tests and benches read `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_MODEL`); `models/` links to `/Volumes/Projekty-Mac/Models/minicpm5-1b` and is ignored by git. There too: `base.kld` (F16, wikitext-2, 20 x 512), `wikitext-2-raw/` and `hf/` (tokenizer and chat template of openbmb/MiniCPM5-1B). Run one heavy job at a time on the 8 GB Mac.
+There is no automated browser test. Before a deploy, load the page in a browser with WebGPU and ask one question; heavy GPU runs one at a time on the 8 GB Mac.
 
 ## Traps
 
-- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (the owner's limit since 2026-12-06, before it 14,599; Vercel sends Brotli 11, smaller, to browsers that accept it) and to no request but the model. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `index.html.br` and `mcp.js.br` (Brotli 11, served by the routes in `vercel.json`) and `og.png` (link preview).
-- The engine bundle sits in a `text/plain` script: it must never contain `</script` or `<!--`. `build.mjs` refuses to write it then.
-
-- wabt 1.0.39 `validate()` rejects shared memory: `build.mjs` validates with `WebAssembly.compile` instead.
-- `i32x4.relaxed_dot_i8x16_i7x16_add_s`: the second operand must stay in 0..127 or results differ between CPUs. Keep the sign trick (`|x|` and `(w ^ m) - m`).
-- The f16 conversion by shift and `0x1p112` is only valid for non-negative values (block scales). Do not reuse it for signed data.
-- K, q, V and the attention output go through `hadamard` around the int8 KV cache. Rotate both sides or neither, or the scores break.
-- On the M2, more than 4 threads is slower (efficiency cores). The page uses `hardwareConcurrency / 2`.
-- MiniCPM5 is GGUF arch `llama`: the converter permuted the q and k rows for NORM RoPE (adjacent pairs), and `unpairRope` in `engine.js` puts them back in halves at load, for the RoPE kernel, which rotates value i with i + 64. Its output head is untied (`output.weight`); the embedding is a separate Q8 matrix. The head works in chunks of 128 rows, so the vocabulary must be a multiple of 128 (`config` checks it).
-- The approximate LM head passes TOP candidates to the exact one. MiniCPM5 ranks the exact top 50 as low as 268th (`bench/head.mjs --top 50`), so TOP is 512; lowering it drops real candidates from sampling.
-- The chat template lives in `chat.js`, the tools block of the system turn in `mcp.js`; `test/chat.test.mjs` compares both with the Jinja template (fixtures from jinja2). Typed text and tool results are encoded as plain text, so a typed `<|im_end|>` cannot forge a turn.
-- Any change to the kernels or the engine: rerun the full KLD and compare with the README table before committing.
+- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`; esbuild bundles the script with `history.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (the owner's limit since 2026-12-06) and to no URL but wllama on jsDelivr, the two model files on Hugging Face, the site and two namespaces. `dist/` also gets `mcp.js` (imported on the first click on Tools), `index.html.br` and `mcp.js.br` (Brotli 11, served by the routes in `vercel.json`) and `og.png` (link preview).
+- wllama comes from jsDelivr at the exact version 4.0.0, never from Vercel: the Hobby team pauses above 100 GB of transfer a month, and it serves the company site too. The import map pins `esm/index.min.js` by sha384. A version bump changes the hash, the wasm URL and the test's URL list together.
+- The `Wllama` constructor starts its own feature check without `await`, so a failure there is an unhandled rejection. The page checks wasm exceptions and SIMD first (`FEATURES`, bytes copied from wllama's utils) and shows the card.
+- Sampling fields use the OpenAI names (`temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`). llama-server ignores unknown keys, so a wrong name does nothing and raises no error.
+- Only the `abortSignal` stops generation; leaving the stream loop does not. wllama checks it between steps, so Stop waits for up to one decode step or prompt batch.
+- llama-server reads the templated prompt with special tokens on. A typed message or a tool result that contains `<|im_start|>` or `<|im_end|>` can open or close a turn. README says so; do not claim otherwise.
+- Earlier messages must stay byte-identical between requests, or the prompt cache reads the whole history again. Only the answer goes into history, never the reasoning; tool calls only when they ran.
+- mtmd decodes images with stb_image (no WebP, no AVIF): the page redraws every image to PNG, at most 1,024 px on the long side.
+- The cache entry of a model is matched by its URL and its `mmprojUrl`. The page downloads `mmproj-F16.gguf` with `cacheManager.download` (so the bar shows 668 MB, not 1.9 GB), then calls `exit()` and loads both again from OPFS.
+- The token count for trimming is wllama's `tokenize` of each message's text plus 5 per message and `IMAGE_TOKENS` per image. The template's fixed tool instructions are not counted, so with tools on and a full history an answer can stop a few hundred tokens before `ANSWER` (4,096).
+- On the Mac M2, sustained GPU load throttles decode from about 20 to about 14 tokens/s within two minutes (sweep of 2026-12-06). Do not read small speed differences between runs as effects.
 
 ## Rules
 
-- No comments in code (owner, 2026-12-06): no `//`, `/* */`, `<!-- -->` or `;;` in any code file, tests and benches included. The why goes in README.
+- No comments in code (owner, 2026-12-06): no `//`, `/* */` or `<!-- -->` in any code file, tests included. The why goes in README.
 - Commits: Conventional Commits, body in Polish, no long dashes.
 - Never edit a test to make it pass; a wrong test goes back with evidence.
 - No server: `dist/index.html` must work as one static file. COOP and COEP headers only add threads.
