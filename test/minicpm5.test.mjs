@@ -83,12 +83,13 @@ test('llama.cpp greedy tokens are our argmax or a near tie', async () => {
   } finally { close() }
 })
 
-// The approximate head reads the high plane of output.weight (not the embedding: the head is untied).
+// The approximate head reads the high plane of output.weight (not the embedding: the head is untied). The
+// prompt makes the model end its answer, so the stop token, <|im_end|>, must pass through the TOP head too.
 test('the TOP head keeps the exact top 20, with the bits of the full head', async () => {
   const { engine, tokenizer, close } = await openEngine(3)
   try {
     const ids = tokenizer.encodeTemplate('<s><|im_start|>user\nAnswer with one word: is the sea salty?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n')
-    let pos = ids.length - 1
+    let pos = ids.length - 1, ended = false
     prefill(engine, ids.slice(0, pos), LOGITS.NONE)
     engine.tokens[0] = ids[pos]
     for (let step = 0; step < 24; step++, pos++) {
@@ -98,8 +99,10 @@ test('the TOP head keeps the exact top 20, with the bits of the full head', asyn
       const full = engine.logits, best = Array.from(full.keys()).sort((x, y) => full[y] - full[x]).slice(0, 20)
       for (const id of best) assert.ok(candidates.has(id), `step ${step}: exact top-20 token ${id} not among the candidates`)
       for (const [id, logit] of candidates) assert.equal(logit, full[id])
+      ended ||= best.includes(tokenizer.id('<|im_end|>'))
       engine.tokens[0] = best[0]
     }
+    assert.ok(ended, 'the stop token was never among the exact top 20')
   } finally { close() }
 })
 
