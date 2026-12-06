@@ -26,8 +26,8 @@ export function config(meta) {
     heads: key('attention.head_count'), kvHeads: key('attention.head_count_kv'), headDim: key('attention.key_length'),
     eps: key('attention.layer_norm_rms_epsilon'), theta: key('rope.freq_base'), vocab: meta['tokenizer.ggml.tokens'].length,
   }
-  if (c.headDim !== 128) throw new Error('the rope and wsum kernels assume 128-value heads')
-  if (c.vocab % HEAD_ROWS) throw new Error(`the head works in whole chunks of ${HEAD_ROWS} rows, and ${c.vocab} is not one`)
+  if (c.headDim !== 128) throw new Error(`the kernels need heads of 128 values, not ${c.headDim}`)
+  if (c.vocab % HEAD_ROWS) throw new Error(`the vocabulary (${c.vocab}) is not a multiple of ${HEAD_ROWS}`)
   c.qRows = c.heads * c.headDim // rows of q, then of q, k and v together (the fused qkv matrix)
   c.qkvRows = c.qRows + 2 * c.kvHeads * c.headDim
   return c

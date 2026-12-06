@@ -22,12 +22,12 @@ writeFileSync('llm.wasm', wasm)
 const [engine] = (await build({
   entryPoints: ['worker.js'], bundle: true, format: 'esm', minify: true, write: false,
   // Internal property names only: never message fields, wasm exports or names the platform defines.
-  mangleProps: /^(dim|hidden|layers|heads|kvHeads|headDim|qRows|qkvRows|eps|theta|vocab|kvSlot|attnNorm|ffnNorm|qkv|gate|up|down|rows|cols|hi|lo|embed|outNorm|dest|kv|kq|ks|vq|vs|local|att|ffn|logits|maxima|ctl|stage|tmp|norm|scores|signed|sums|pages|meta|tensors|dims|dataOffset|blocks|gguf|ids|ranks|utf8|userDefined|bpe|kept|offer|chunks|op|barrier|fail|parallel|serve|forward|outputRows|output|normQuant|storeKV|attend|temperature|topK|topP|fast|newline|NONE|ALL|TOP)$/,
+  mangleProps: /^(dim|hidden|layers|heads|kvHeads|headDim|qRows|qkvRows|eps|theta|vocab|kvSlot|attnNorm|ffnNorm|qkv|gate|up|down|rows|cols|hi|lo|embed|outNorm|dest|kv|kq|ks|vq|vs|local|att|ffn|logits|maxima|ctl|stage|tmp|norm|scores|signed|sums|pages|meta|tensors|dims|dataOffset|blocks|gguf|ids|ranks|utf8|userDefined|bpe|kept|offer|chunks|op|barrier|fail|parallel|serve|forward|outputRows|output|normQuant|storeKV|attend|temperature|topK|topP|fast|newline|NONE|ALL|TOP|run|top|id|bytes|encodeTemplate|added|head|start|offset)$/,
   // Deflated first: in plain base64 gzip finds little of the wasm's repetition (the page was 638 bytes larger).
   define: { WASM: JSON.stringify(deflateRawSync(wasm, { level: 9 }).toString('base64')) },
 })).outputFiles
 // terser after esbuild: its extra passes took 222 bytes more off the gzipped page (2026-12-06).
-const terse = async code => (await minify(code, { module: true, ecma: 2022, compress: { passes: 3 }, mangle: { toplevel: true } })).code
+const terse = async code => (await minify(code, { module: true, ecma: 2022, compress: { passes: 3, hoist_funs: true, inline: 1 }, mangle: { toplevel: true } })).code
 const engineCode = await terse(engine.text)
 if (/<\/script|<!--/i.test(engineCode)) throw new Error('the engine bundle would end its script element early')
 
@@ -39,6 +39,7 @@ const css = await inline(/<style>([\s\S]*?)<\/style>/, { loader: 'css' })
 const [pageBundle] = (await build({
   stdin: { contents: page.match(/<script type="module">([\s\S]*?)<\/script>/)[1], resolveDir: '.', loader: 'js' },
   bundle: true, format: 'esm', minify: true, write: false, external: ['./mcp.js'],
+  mangleProps: /^(first|frame|writing)$/, // fields of the answer being written, used nowhere else
 })).outputFiles
 const js = await terse(pageBundle.text)
 const mcp = await terse((await transform(readFileSync('mcp.js', 'utf8'), { loader: 'js', format: 'esm', minify: true })).code)
