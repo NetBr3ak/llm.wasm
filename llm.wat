@@ -1,4 +1,4 @@
-;; Compute kernels of the Qwen3 engine, hand-written WebAssembly (SIMD128 + relaxed SIMD + threads).
+;; Compute kernels of the MiniCPM5 engine, hand-written WebAssembly (SIMD128 + relaxed SIMD + threads).
 ;; Every pointer is a byte offset into the shared memory; engine.js lays out the buffers.
 ;; Q8: blocks of 32 int8 codes and one f16 scale (as in GGUF Q8_0), codes and scales in separate arrays.
 ;; Scales are never negative (max|x| / 127), so f16 <-> f32 is a shift and a power-of-two multiply.

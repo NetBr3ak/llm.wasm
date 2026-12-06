@@ -1,4 +1,4 @@
-// Qwen3 and Llama (MiniCPM5) forward pass over the wasm kernels. Every thread runs the same code on one shared memory
+// MiniCPM5 (GGUF arch llama) forward pass over the wasm kernels. Every thread runs the same code on one shared memory
 // (SPMD): matrix rows and attention heads are handed out in chunks through atomic counters, and
 // the threads meet at a barrier between dependent steps (5 per layer).
 import { parseGGUF, Q8_0, F32 } from './gguf.js'
@@ -14,22 +14,20 @@ const HEAD_ROWS = 128 // LM-head rows per work chunk
 // 2026-12-06). 512 leaves a margin for 0.5 ms more per token than 128 (70 tokens/s, 4 threads).
 const TOP = 512
 const CTL_GEN = 0, CTL_COUNT = 1, CTL_CMD = 2, CTL_T = 3, CTL_POS = 4, CTL_LOGITS = 5, CTL_FAILED = 6, CTL_COUNTERS = 8
-const MAX_HEADER = 64 << 20 // Qwen3 0.6B needs 5.95 MB; more means a broken file
+const MAX_HEADER = 64 << 20 // MiniCPM5 1B needs 5.14 MB; more means a broken file
 // What a pass computes for its last token: nothing, every logit exactly, or TOP candidates (see top()).
 export const LOGITS = { NONE: 0, ALL: 1, TOP: 2 }
 
 export function config(meta) {
   const arch = meta['general.architecture'], key = name => meta[`${arch}.${name}`]
-  if (arch !== 'qwen3' && arch !== 'llama') throw new Error(`architecture ${arch} is not supported, qwen3 and llama are`)
+  if (arch !== 'llama') throw new Error(`architecture ${arch} is not supported, llama (MiniCPM5) is`)
   const c = {
     dim: key('embedding_length'), hidden: key('feed_forward_length'), layers: key('block_count'),
     heads: key('attention.head_count'), kvHeads: key('attention.head_count_kv'), headDim: key('attention.key_length'),
     eps: key('attention.layer_norm_rms_epsilon'), theta: key('rope.freq_base'), vocab: meta['tokenizer.ggml.tokens'].length,
-    // Qwen3 normalizes q and k per head. Llama GGUFs rotate adjacent pairs (llama.cpp reorders the q and k
-    // rows on conversion); the rope kernel rotates value i with i + 64, so the loader undoes the reorder.
-    qkNorm: arch === 'qwen3', pairRope: arch === 'llama',
   }
   if (c.headDim !== 128) throw new Error('the rope and wsum kernels assume 128-value heads')
+  if (c.vocab % HEAD_ROWS) throw new Error(`the head works in whole chunks of ${HEAD_ROWS} rows, and ${c.vocab} is not one`)
   return c
 }
 
@@ -44,23 +42,19 @@ export function plan(gguf, threads) {
   const qRows = c.heads * c.headDim, kvRows = c.kvHeads * c.headDim
 
   const layers = Array.from({ length: c.layers }, (_, l) => ({
-    kvSlot: l * c.kvHeads, attnNorm: f32(c.dim), ffnNorm: f32(c.dim), qNorm: f32(c.headDim), kNorm: f32(c.headDim),
+    kvSlot: l * c.kvHeads, attnNorm: f32(c.dim), ffnNorm: f32(c.dim),
     qkv: q8(qRows + 2 * kvRows, c.dim), o: q8(c.dim, qRows),
     gate: q8(c.hidden, c.dim), up: q8(c.hidden, c.dim), down: q8(c.dim, c.hidden),
   }))
   // The output matrix (LM head) in two nibble planes (repack_split in llm.wat): the high plane alone is the
-  // approximate head. A tied model (Qwen3) looks its tokens up there too; an untied one has a Q8 embedding.
+  // approximate head. The embedding is a separate Q8 matrix (the head is untied).
   const output = { rows: c.vocab, cols: c.dim, hi: alloc(c.vocab * c.dim / 2), lo: alloc(c.vocab * c.dim / 2), s: alloc(c.vocab * c.dim / 16) }
-  const tied = !gguf.tensors['output.weight']
-  const embed = tied ? output : q8(c.vocab, c.dim)
-  const outNorm = f32(c.dim)
+  const embed = q8(c.vocab, c.dim), outNorm = f32(c.dim)
 
   const vec = (at, n) => ({ q: at, rows: 1, cols: n }) // an F32 tensor
   const slice = (m, row, rows) => ({ q: m.q + row * m.cols, s: m.s + row * m.cols / 16, rows, cols: m.cols })
-  const dest = { 'token_embd.weight': embed, 'output_norm.weight': vec(outNorm, c.dim), ...tied ? {} : { 'output.weight': output } }
-  layers.forEach((w, l) => Object.assign(dest, c.qkNorm && {
-    [`blk.${l}.attn_q_norm.weight`]: vec(w.qNorm, c.headDim), [`blk.${l}.attn_k_norm.weight`]: vec(w.kNorm, c.headDim),
-  }, {
+  const dest = { 'token_embd.weight': embed, 'output_norm.weight': vec(outNorm, c.dim), 'output.weight': output }
+  layers.forEach((w, l) => Object.assign(dest, {
     [`blk.${l}.attn_norm.weight`]: vec(w.attnNorm, c.dim), [`blk.${l}.ffn_norm.weight`]: vec(w.ffnNorm, c.dim),
     [`blk.${l}.attn_q.weight`]: slice(w.qkv, 0, qRows), [`blk.${l}.attn_k.weight`]: slice(w.qkv, qRows, kvRows),
     [`blk.${l}.attn_v.weight`]: slice(w.qkv, qRows + kvRows, kvRows), [`blk.${l}.attn_output.weight`]: w.o,
@@ -149,11 +143,12 @@ export async function loadWeights({ gguf, head }, chunks, p, k, buffer, onProgre
   consume(head)
   for await (const chunk of chunks) consume(chunk)
   if (ti < order.length) throw new Error('the download ended before the last tensor')
-  if (p.c.pairRope) unpairRope(p, u8)
+  unpairRope(p, u8)
 }
 
-// Each q and k head of a llama GGUF holds its rows in the order 0, 64, 1, 65, ... of the original model (see
-// config): put them back to 0, 1, 2, ... The same order on q and k leaves every dot product q.k as it was.
+// Each q and k head of a llama GGUF holds its rows in the order 0, 64, 1, 65, ... of the original model:
+// llama.cpp reorders them on conversion, for its rope of adjacent pairs. The rope kernel rotates value i with
+// i + 64, so put them back to 0, 1, 2, ... The same order on q and k leaves every dot product q.k as it was.
 function unpairRope({ c, layers }, u8) {
   const hd = c.headDim, rowCodes = c.dim, rowScales = c.dim / 16
   const codes = new Uint8Array(hd * rowCodes), scales = new Uint8Array(hd * rowScales)
@@ -242,7 +237,7 @@ export class Engine {
     const { k, p, local, tokens } = this, { c, shared } = p
     const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim
     this.op = 0
-    this.parallel(T, t => { const e = this.embedRow(tokens[t]); k.dequant(e.q, e.s, c.dim, shared.h + 4 * t * c.dim) })
+    this.parallel(T, t => k.dequant(p.embed.q + tokens[t] * c.dim, p.embed.s + tokens[t] * c.dim / 16, c.dim, shared.h + 4 * t * c.dim))
     for (const w of p.layers) {
       this.normQuant(0, T, w.attnNorm)
       this.parallel(qkvRows / ROWS, i => {
@@ -284,17 +279,17 @@ export class Engine {
     else this.parallel(c.vocab / HEAD_ROWS, i => this.matmul(this.outputRows(i * HEAD_ROWS, HEAD_ROWS), 0, HEAD_ROWS, x, t, shared.logits + 4 * i * HEAD_ROWS))
   }
 
-  // After a TOP pass, thread 0 only: the TOP ids of [0, n) with the highest approximate logits, and their
-  // exact logits (the same bits an ALL pass gives). The cut is the TOP-th best maximum of the whole chunks
-  // below n: at least TOP rows reach it, and no row beats its chunk's maximum, so only the rows of those
-  // TOP chunks and of the last, partial one can be candidates (a row of another chunk can at most tie).
-  top(n) {
+  // After a TOP pass, thread 0 only: the TOP ids with the highest approximate logits, and their exact logits
+  // (the same bits an ALL pass gives). The cut is the TOP-th best chunk maximum: at least TOP rows reach it,
+  // and no row beats its chunk's maximum, so only the rows of those TOP chunks can be candidates (a row of
+  // another chunk can at most tie).
+  top() {
     const { p: { shared }, local } = this, approx = this.logits, maxima = this.maxima
-    const whole = Math.floor(n / HEAD_ROWS), chunks = this.chunks.clear(), rows = this.rows.clear()
-    for (let chunk = 0; chunk < whole; chunk++) chunks.offer(maxima[chunk], chunk)
+    const chunks = this.chunks.clear(), rows = this.rows.clear()
+    maxima.forEach((max, chunk) => chunks.offer(max, chunk))
     const cut = chunks.values[TOP - 1]
-    for (const chunk of [...chunks.ids, whole]) {
-      for (let i = chunk * HEAD_ROWS; i < Math.min(n, (chunk + 1) * HEAD_ROWS); i++) if (approx[i] >= cut) rows.offer(approx[i], i)
+    for (const chunk of chunks.ids) {
+      for (let i = chunk * HEAD_ROWS; i < (chunk + 1) * HEAD_ROWS; i++) if (approx[i] >= cut) rows.offer(approx[i], i)
     }
     const ids = rows.ids, t = this.ctl[CTL_T] - 1
     ids.forEach((id, j) => this.matmul(this.outputRows(id, 1), 0, 1, local.x, t, shared.top + 4 * j))
@@ -306,12 +301,6 @@ export class Engine {
     const { k, p: { c, output }, local } = this, at = row * c.dim
     k.join(output.hi + at / 2, output.lo + at / 2, rows * c.dim, local.rows)
     return { q: local.rows, s: output.s + at / 16, cols: c.dim }
-  }
-
-  // The embedding row of a token: in the output planes when they are tied (see plan), else a Q8 row.
-  embedRow(id) {
-    const { p: { c, embed } } = this
-    return embed.hi === undefined ? { q: embed.q + id * c.dim, s: embed.s + id * c.dim / 16 } : this.outputRows(id, 1)
   }
 
   // Thread-private RMSNorm and Q8 of the residual: every thread does it, so no barrier is needed.
@@ -338,7 +327,6 @@ export class Engine {
     for (let t = 0; t < T; t++) {
       const at = pos + t, row = shared.qkv + 4 * t * qkvRows
       const key = row + 4 * (qRows + h * hd), value = key + 4 * c.kvHeads * hd
-      if (c.qkNorm) k.rmsnorm(key, w.kNorm, hd, c.eps, key)
       k.rope(key, rope + 4 * at * hd)
       k.hadamard(key)
       k.quant(key, hd, kq + at * hd, ks + at * hd / 16)
@@ -348,7 +336,6 @@ export class Engine {
     const group = c.heads / c.kvHeads, scale = 1 / Math.sqrt(hd)
     for (let t = 0; t < T; t++) for (let qh = h * group; qh < (h + 1) * group; qh++) {
       const at = pos + t, query = shared.qkv + 4 * (t * qkvRows + qh * hd), out = t * qRows + qh * hd
-      if (c.qkNorm) k.rmsnorm(query, w.qNorm, hd, c.eps, query)
       k.rope(query, rope + 4 * at * hd)
       k.hadamard(query)
       k.quant_act(query, hd, local.q.a, local.q.m, local.q.s)

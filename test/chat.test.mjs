@@ -9,10 +9,10 @@ import { parseGGUF } from '../gguf.js'
 import { Tokenizer } from '../tokenizer.js'
 import { prompt } from '../chat.js'
 import { system } from '../mcp.js'
-import { MINICPM5 } from './model-path.mjs'
+import { MODEL } from './model-path.mjs'
 
 const header = new Uint8Array(8 << 20)
-readSync(openSync(MINICPM5), header, 0, header.length, 0)
+readSync(openSync(MODEL), header, 0, header.length, 0)
 const tokenizer = new Tokenizer(parseGGUF(header).meta)
 const { tools, cases } = JSON.parse(readFileSync(new URL('chat.fixtures.json', import.meta.url)))
 

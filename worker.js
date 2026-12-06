@@ -12,7 +12,7 @@ const MODEL = 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd
 const SAMPLING = { think: { temperature: 0.9, topK: 50, topP: 0.95 }, fast: { temperature: 0.7, topK: 50, topP: 0.95 } }
 const wasm = new Response(new Blob([Uint8Array.from(atob(WASM), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
 
-let engine, tokenizer, vocab, ends
+let engine, tokenizer, ends
 let kvIds = [] // token ids whose K and V sit in the cache, position by position
 let queue = Promise.resolve(), stopped = false, broken = false, draftSeq = 0, chatsWaiting = 0
 
@@ -63,8 +63,6 @@ async function load(threads, url) {
   fillRope(p, memory.buffer)
   engine = new Engine(k, memory.buffer, p, 0)
   tokenizer = new Tokenizer(header.gguf.meta)
-  const unused = header.gguf.meta['tokenizer.ggml.token_type'].indexOf(5) // padding rows of the tied head
-  vocab = unused < 0 ? p.c.vocab : unused
   ends = [tokenizer.id('<|im_end|>'), tokenizer.id('</s>')]
   postMessage({ type: 'ready', threads, ms: performance.now() - started, fromCache, context: CTX })
 }
@@ -104,7 +102,7 @@ async function chat(messages, think) {
   if (think) postMessage({ type: 'token', text: '<think>\n' }) // in the prompt, so the answer reads as the model wrote it
   let n = 0
   while (done === ids.length && kvIds.length < CTX && !stopped) {
-    const top = engine.top(vocab), id = top.ids[sample(top.logits, top.logits.length, sampling, Math.random)]
+    const top = engine.top(), id = top.ids[sample(top.logits, top.logits.length, sampling, Math.random)]
     if (ends.includes(id)) break
     n++
     postMessage({ type: 'token', text: decoder.decode(tokenizer.bytes[id], { stream: true }) })

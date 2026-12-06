@@ -1,4 +1,4 @@
-// Quality against the BF16 model: KL divergence, top-1 agreement and perplexity on the logits file
+// Quality against the F16 model: KL divergence, top-1 agreement and perplexity on the logits file
 // that llama-perplexity --kl-divergence-base writes, so the numbers compare 1:1 with those of llama.cpp.
 // Usage: node bench/kld.mjs <base.kld> [threads] [chunks]
 import { openSync, readSync } from 'node:fs'

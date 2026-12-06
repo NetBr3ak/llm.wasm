@@ -1,10 +1,8 @@
-// The two-stage LM head: nibble planes of the tied embedding, the approximate pass, and exact rescoring.
+// The two-stage LM head kernels: nibble planes of the output matrix and the approximate pass. The head
+// against the full one on the real model is in minicpm5.test.mjs.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createReadStream, readFileSync } from 'node:fs'
-import { openEngine } from './node-engine.mjs'
-import { MODEL } from './model-path.mjs'
-import { readHeader, BATCH, LOGITS } from '../engine.js'
+import { readFileSync } from 'node:fs'
 
 const memory = new WebAssembly.Memory({ initial: 16, maximum: 16, shared: true })
 const { instance: { exports: k } } = await WebAssembly.instantiate(readFileSync(new URL('../llm.wasm', import.meta.url)), { env: { memory } })
@@ -56,36 +54,4 @@ test('matmul_hi equals the nibble-centre dot product, scaled', () => {
     }
     assert.ok(Math.abs(f32[out / 4 + r] - want) <= 1e-5 * Math.max(1, Math.abs(want)), `row ${r}: ${f32[out / 4 + r]} vs ${want}`)
   }
-})
-
-// Greedy decoding with both heads at every step: the TOP candidates must hold the exact top 20 (what
-// the sampler draws from), and every rescored logit must equal the full head's bit for bit. The bound is
-// the worker's (the first padding row, 151669), so the last 128-row chunk is partial; it holds the end
-// tokens, and the chat prompt makes the model end its answer, so that chunk is exercised.
-test('the TOP head keeps the exact top 20, with the bits of the full head', async () => {
-  const chunks = createReadStream(MODEL, { highWaterMark: 1 << 20 })[Symbol.asyncIterator]()
-  const vocab = (await readHeader(chunks)).gguf.meta['tokenizer.ggml.token_type'].indexOf(5)
-  await chunks.return()
-  assert.notEqual(vocab % 128, 0)
-  const { engine, tokenizer, close } = await openEngine(3)
-  try {
-    const ids = tokenizer.encode('<|im_start|>user\nAnswer with one word: is the sea salty?<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n')
-    let pos = ids.length - 1, partialChunk = false
-    for (let i = 0; i < pos; i += BATCH) {
-      engine.tokens.set(ids.slice(i, Math.min(i + BATCH, pos)))
-      engine.run(Math.min(BATCH, pos - i), i, LOGITS.NONE)
-    }
-    engine.tokens[0] = ids[pos]
-    for (let step = 0; step < 24; step++, pos++) {
-      engine.run(1, pos, LOGITS.TOP)
-      const top = engine.top(vocab), candidates = new Map(Array.from(top.ids, (id, j) => [id, top.logits[j]]))
-      engine.run(1, pos, LOGITS.ALL)
-      const full = engine.logits.subarray(0, vocab), best = Array.from(full.keys()).sort((x, y) => full[y] - full[x]).slice(0, 20)
-      for (const id of best) assert.ok(candidates.has(id), `step ${step}: exact top-20 token ${id} not among the candidates`)
-      for (const [id, logit] of candidates) assert.equal(logit, full[id])
-      partialChunk ||= best.some(id => id >= vocab - vocab % 128)
-      engine.tokens[0] = best[0]
-    }
-    assert.ok(partialChunk, 'no exact top-20 token came from the last, partial chunk')
-  } finally { close() }
 })

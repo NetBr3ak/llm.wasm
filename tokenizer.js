@@ -1,15 +1,10 @@
-// Byte-level BPE (GGUF "gpt2" model) for Qwen3 and MiniCPM5, built from the GGUF metadata.
+// Byte-level BPE (GGUF "gpt2" model) for MiniCPM5, built from the GGUF metadata.
 
-// The pretokenizers of their tokenizer.json files, with (?i:...) expanded because not every engine has regexp
-// modifiers. Qwen3 (GGUF pre "qwen2") normalizes to NFC and splits single digits. MiniCPM5 (its GGUF says
-// "llama-bpe") does not normalize, splits digits off in runs of up to 3 first, then splits each other piece.
-const QWEN2 = /'(?:[sStTmMdD]|[rR][eE]|[vV][eE]|[lL][lL])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/gu
+// The pretokenizer of its tokenizer.json (GGUF pre "llama-bpe"), with (?i:...) expanded because not every
+// engine has regexp modifiers: no normalization, digits split off in runs of up to 3 first, then each other piece.
 const DIGITS = /(\p{N}{1,3})/u
 const MINICPM5 = /'(?:[sStTmMdD]|[rR][eE]|[vV][eE]|[lL][lL])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}+| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/gu
-const words = {
-  qwen2: text => Array.from(text.normalize('NFC').matchAll(QWEN2), m => m[0]),
-  'llama-bpe': text => text.split(DIGITS).flatMap((part, i) => i % 2 ? [part] : Array.from(part.matchAll(MINICPM5), m => m[0])),
-}
+const words = text => text.split(DIGITS).flatMap((part, i) => i % 2 ? [part] : Array.from(part.matchAll(MINICPM5), m => m[0]))
 const escape = token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // GPT-2 byte-to-unicode map: printable bytes map to themselves, the rest to U+0100 and up.
@@ -24,8 +19,7 @@ for (let b = 0, n = 0; b < 256; b++) {
 export class Tokenizer {
   constructor(meta) {
     const tokens = meta['tokenizer.ggml.tokens'], pre = meta['tokenizer.ggml.pre']
-    if (!words[pre]) throw new Error(`pretokenizer ${pre} is not supported`)
-    this.words = words[pre]
+    if (pre !== 'llama-bpe') throw new Error(`pretokenizer ${pre} is not supported, llama-bpe (MiniCPM5) is`)
     this.ids = new Map(tokens.map((t, i) => [t, i]))
     this.ranks = new Map(meta['tokenizer.ggml.merges'].map((m, i) => [m, i]))
     this.cache = new Map()
@@ -61,7 +55,7 @@ export class Tokenizer {
   }
 
   split(text, special) {
-    return text.split(special).flatMap((piece, i) => i % 2 ? [this.id(piece)] : this.words(piece).flatMap(word => {
+    return text.split(special).flatMap((piece, i) => i % 2 ? [this.id(piece)] : words(piece).flatMap(word => {
       let ids = this.cache.get(word)
       if (!ids) this.cache.set(word, ids = this.bpe(word))
       return ids
