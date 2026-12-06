@@ -1,14 +1,13 @@
 # llm.wasm
 
-MiniCPM5 1B chat in the browser, with optional MCP tools: hand-written WebAssembly (`llm.wat`), JS engine, no framework. Public repository `NetBr3ak/llm.wasm`, served by GitHub Pages from the `gh-pages` branch. README has the design and the measured numbers (each with method and date).
+MiniCPM5 1B chat in the browser, with optional MCP tools: hand-written WebAssembly (`llm.wat`), JS engine, no framework. Public repository `NetBr3ak/llm.wasm`, served by Vercel (project `llm-wasm`, https://llm-wasm.vercel.app/): a push to `main` deploys. README has the design and the measured numbers (each with method and date).
 
 ## Commands
 
 ```sh
 npm test                                  # build, then node --test test/ (29 tests)
 npm start                                 # build, serve dist/index.html with COOP and COEP on 127.0.0.1:8080
-PLAIN=1 npm start                         # the same without the headers, like GitHub Pages: sw.js adds them
-npm run deploy                            # test, then push dist/ to gh-pages (https://netbr3ak.github.io/llm.wasm/)
+PLAIN=1 npm start                         # the same without the headers: one thread
 node bench/kld.mjs <base.kld> 4 [chunks]  # KLD against F16, same numbers as llama-perplexity
 node bench/head.mjs --top 50             # worst rank of the exact top 50 in the approximate LM head (TOP in engine.js)
 node bench/ab.mjs <root A> <root B> [5]  # speed of two engine checkouts in one process, passes alternating (robust to load); both run B's llm.wasm
@@ -18,7 +17,7 @@ The tests and benches read `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_M
 
 ## Traps
 
-- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (what GitHub Pages sends; the owner's limit since 2026-12-06, before it 14,599) and to no request but the model. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `sw.js` (adds COOP and COEP on GitHub Pages), `og.png` (link preview) and `.nojekyll`.
+- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (the owner's limit since 2026-12-06, before it 14,599; Vercel sends Brotli 11, smaller, to browsers that accept it) and to no request but the model. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `index.html.br` and `mcp.js.br` (Brotli 11, served by the routes in `vercel.json`) and `og.png` (link preview).
 - The engine bundle sits in a `text/plain` script: it must never contain `</script` or `<!--`. `build.mjs` refuses to write it then.
 
 - wabt 1.0.39 `validate()` rejects shared memory: `build.mjs` validates with `WebAssembly.compile` instead.

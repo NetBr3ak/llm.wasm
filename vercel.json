@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "node build.mjs",
+  "outputDirectory": "dist",
+  "routes": [
+    {
+      "src": "/(.*)",
+      "headers": { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp", "Vary": "Accept-Encoding" },
+      "continue": true
+    },
+    {
+      "src": "/",
+      "has": [{ "type": "header", "key": "accept-encoding", "value": ".*\\bbr\\b.*" }],
+      "headers": { "Content-Encoding": "br", "Content-Type": "text/html; charset=utf-8" },
+      "dest": "/index.html.br"
+    },
+    {
+      "src": "/mcp.js",
+      "has": [{ "type": "header", "key": "accept-encoding", "value": ".*\\bbr\\b.*" }],
+      "headers": { "Content-Encoding": "br", "Content-Type": "text/javascript; charset=utf-8" },
+      "dest": "/mcp.js.br"
+    }
+  ]
+}

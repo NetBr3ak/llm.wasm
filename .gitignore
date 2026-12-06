@@ -2,3 +2,5 @@ node_modules/
 llm.wasm
 dist/
 models
+.vercel
+.env*

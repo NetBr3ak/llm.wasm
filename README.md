@@ -1,8 +1,8 @@
 # llm.wasm
 
-Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://netbr3ak.github.io/llm.wasm/
+Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://llm-wasm.vercel.app/
 
-The app is one HTML file, `dist/index.html`: 30,858 bytes, or 14,356 bytes with gzip -9 (node:zlib, 2026-12-06; GitHub Pages sends gzip, not Brotli). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+The app is one HTML file, `dist/index.html`: 30,677 bytes. Vercel sends it as 12,475 bytes: `build.mjs` writes `index.html.br` with Brotli at quality 11, and `vercel.json` serves it to every browser that accepts Brotli. A browser without Brotli gets 14,309 bytes of gzip (curl, 2026-12-06). Vercel's own Brotli sent 14,842 bytes for the same file, more than gzip -9 (14,282 bytes, node:zlib). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
 
 ```sh
 npm ci
@@ -12,7 +12,7 @@ npm test         # build, then kernels, engine, tokenizer, chat template, the mo
 
 Needs WebAssembly relaxed SIMD and async iteration of streams: Chrome or Edge 124+, Firefox 145+. Safari has relaxed SIMD only behind a flag; the page says so instead of failing silently. The engine takes 1.21 GB of memory (from its memory plan in `engine.js`), nearly all of it the weights: MiniCPM5 has 2 key-value heads, so the int8 KV cache for 4,096 tokens is 53 MB.
 
-Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. GitHub Pages cannot send headers, so `dist/sw.js` (340 bytes) adds them: the first visit registers it and reloads once, and from then on the page runs on several threads. A host that sends the two headers itself does not need `sw.js`. Where neither works, the engine runs on one thread. `npm run deploy` tests, builds and pushes `dist/` to the `gh-pages` branch; `PLAIN=1 npm start` serves without headers, like GitHub Pages.
+Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Vercel sends both (`vercel.json`). A host without them gets one thread. A push to `main` deploys: Vercel runs `npm ci` and `node build.mjs`. `PLAIN=1 npm start` serves without the headers.
 
 ## Tools (MCP)
 
@@ -134,4 +134,3 @@ Web performance techniques considered and left out:
 - A BYOB reader that streams the download straight into the wasm memory: `read(view)` rejects a view of shared memory, and the loader repacks every block through a staging buffer anyway.
 - A preconnect to Hugging Face: the model URL redirects to a CDN host, and one saved handshake is under 1 % of the 16.3 s first load.
 - A matmul kernel for 2 rows x 2 tokens per inner loop, which shares each weight, sign and activation load between two dot products: 14 to 19 % more multiply-adds per second on one core with the same bits (a scratch benchmark outside the repository, 2026-12-06), but it adds 2,435 bytes of wasm and makes the page 15,104 bytes with gzip, over the 14,599 of the first flight.
-- Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,537 bytes instead of 14,356, but only a host that serves precompressed files gets that size to the browser.

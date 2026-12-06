@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>llm.wasm: chat with AI locally</title>
 <meta name="description" content="Chat with AI locally">
-<link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
+<link rel="canonical" href="https://llm-wasm.vercel.app/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
+<meta property="og:url" content="https://llm-wasm.vercel.app/">
 <meta property="og:title" content="llm.wasm: chat with AI locally">
 <meta property="og:description" content="Chat with AI locally">
-<meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
+<meta property="og:image" content="https://llm-wasm.vercel.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://llm-wasm.vercel.app/","applicationCategory":"DeveloperApplication"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f0661f'/%3E%3Cpath d='M7 11l4.5 11L16 14l4.5 8L25 11' fill='none' stroke='%23181b1f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -395,9 +395,7 @@ function boot() {
   worker.onerror = e => handlers.error({ text: e.message ?? 'the engine thread did not start' })
   worker.postMessage({ type: 'hello' })
 }
-const sw = navigator.serviceWorker
-if (!crossOriginIsolated && sw && !sw.controller) sw.register('sw.js').then(() => sw.ready).then(() => location.reload(), boot)
-else boot()
+boot()
 </script>
 </head>
 <body>

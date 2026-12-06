@@ -15,7 +15,7 @@ test('the page loads nothing but the model', () => {
   assert.doesNotMatch(html, /\ssrc="/)
   assert.deepEqual(html.match(/<link [^>]*>/g).filter(link => !/href="data:|rel="canonical"/.test(link)), [])
   const urls = new Set(html.match(/https?:\/\/[^\s'"`)]+/g))
-  const site = 'https://netbr3ak.github.io/llm.wasm/'
+  const site = 'https://llm-wasm.vercel.app/'
   assert.deepEqual([...urls].sort(), [MODEL, site, `${site}og.png`, 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
 })
 

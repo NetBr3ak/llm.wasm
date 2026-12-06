@@ -1,5 +1,5 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { deflateRawSync, gzipSync } from 'node:zlib'
+import { brotliCompressSync, constants, deflateRawSync, gzipSync } from 'node:zlib'
 import { build, transform } from 'esbuild'
 import { minify } from 'terser'
 import initWabt from 'wabt'
@@ -40,13 +40,12 @@ const html = page.replace(/>\s+</g, '><')
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => `<script type="module">${js}</script>`)
   .replace('<script type="text/plain" id="engine"></script>', () => `<script type="text/plain" id="engine">${engineCode}</script>`)
 
-const sw = (await transform(readFileSync('sw.js', 'utf8'), { loader: 'js', minify: true })).code
-
 mkdirSync('dist', { recursive: true })
+const brotli = text => brotliCompressSync(text, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: Buffer.byteLength(text) } })
 writeFileSync('dist/index.html', html)
-writeFileSync('dist/sw.js', sw)
+writeFileSync('dist/index.html.br', brotli(html))
 writeFileSync('dist/mcp.js', mcp)
+writeFileSync('dist/mcp.js.br', brotli(mcp))
 copyFileSync('og.png', 'dist/og.png')
-writeFileSync('dist/.nojekyll', '')
 const kb = bytes => `${(bytes / 1024).toFixed(1)} KB`
-console.log(`llm.wasm ${wasm.length} bytes; dist/index.html ${kb(html.length)}, ${kb(gzipSync(html, { level: 9 }).length)} with gzip; dist/sw.js ${sw.length} bytes`)
+console.log(`llm.wasm ${wasm.length} bytes; dist/index.html ${kb(html.length)}, ${kb(gzipSync(html, { level: 9 }).length)} with gzip, ${kb(brotli(html).length)} with Brotli 11`)
