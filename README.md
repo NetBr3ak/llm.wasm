@@ -89,4 +89,5 @@ Web performance techniques considered and left out:
 - `content-visibility: auto` on messages: the 4,096-token context holds a few dozen messages, too little layout to gain from skipping it.
 - A BYOB reader that streams the download straight into the wasm memory: `read(view)` rejects a view of shared memory, and the loader repacks every block through a staging buffer anyway.
 - A preconnect to Hugging Face: the model URL redirects to a CDN host, and one saved handshake is under 1 % of the 16.3 s first load.
+- A matmul kernel for 2 rows x 2 tokens per inner loop, which shares each weight, sign and activation load between two dot products: 14 to 19 % more multiply-adds per second on one core with the same bits (a scratch benchmark outside the repository, 2026-12-06), but it adds 2,435 bytes of wasm and makes the page 15,104 bytes with gzip, over the 14,599 of the first flight.
 - Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,568 bytes instead of 14,369, but only a host that serves precompressed files gets that size to the browser.
