@@ -7,8 +7,8 @@ import { gzipSync, inflateRawSync } from 'node:zlib'
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
 const MODEL = 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q8_0.gguf'
 
-test('the page fits 14,599 bytes with gzip, the first flight of a new connection', () => {
-  assert.ok(gzipSync(html, { level: 9 }).length <= 14_599)
+test('the page fits 20,000 bytes with gzip', () => {
+  assert.ok(gzipSync(html, { level: 9 }).length <= 20_000)
 })
 
 test('the page loads nothing but the model', () => {

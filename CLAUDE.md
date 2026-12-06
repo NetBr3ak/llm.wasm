@@ -18,7 +18,7 @@ The tests and benches read `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_M
 
 ## Traps
 
-- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 14,599 bytes with gzip (what GitHub Pages sends) and to no request but the model. The owner's target is 12,500 bytes compressed (2026-12-05): with MiniCPM5 the page is over it with gzip; only a host that sends Brotli 11 gets close. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `sw.js` (adds COOP and COEP on GitHub Pages), `og.png` (link preview) and `.nojekyll`.
+- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (what GitHub Pages sends; the owner's limit since 2026-12-06, before it 14,599) and to no request but the model. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `sw.js` (adds COOP and COEP on GitHub Pages), `og.png` (link preview) and `.nojekyll`.
 - The engine bundle sits in a `text/plain` script: it must never contain `</script` or `<!--`. `build.mjs` refuses to write it then.
 
 - wabt 1.0.39 `validate()` rejects shared memory: `build.mjs` validates with `WebAssembly.compile` instead.
