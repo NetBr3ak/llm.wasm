@@ -11,6 +11,7 @@ PLAIN=1 npm start                         # the same without the headers, like G
 npm run deploy                            # test, then push dist/ to gh-pages (https://netbr3ak.github.io/llm.wasm/)
 node bench/kld.mjs <base.kld> 4 [chunks]  # KLD against F16, same numbers as llama-perplexity
 node bench/head.mjs --top 50             # worst rank of the exact top 50 in the approximate LM head (TOP in engine.js)
+node bench/ab.mjs <root A> <root B> [5]  # speed of two engine checkouts in one process, passes alternating (robust to load); both run B's llm.wasm
 ```
 
 The tests and benches read `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_MODEL`); `models/` links to `/Volumes/Projekty-Mac/Models/minicpm5-1b` and is ignored by git. There too: `base.kld` (F16, wikitext-2, 20 x 512), `wikitext-2-raw/` and `hf/` (tokenizer and chat template of openbmb/MiniCPM5-1B). Run one heavy job at a time on the 8 GB Mac.
