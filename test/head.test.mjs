@@ -49,7 +49,7 @@ test('matmul_hi equals the nibble-centre dot product, scaled', () => {
     for (let b = 0; b < cols / 32; b++) {
       let dot = 0
       for (let i = 0; i < 32; i++) {
-        const at = b * 32 + i, centre = 16 * ((i8[q + r * cols + at] + 128) >> 4) - 120
+        const at = b * 32 + i, centre = 16 * ((i8[q + r * cols + at] + 128) >> 4) - 120.5
         dot += centre * i8[xq + at]
       }
       want += dot * f16[s / 2 + r * cols / 32 + b] * f16[xs / 2 + b]

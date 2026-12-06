@@ -7,7 +7,7 @@ import { Script } from 'node:vm'
 import { gzipSync, inflateRawSync } from 'node:zlib'
 
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
-const MODEL = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
+const MODEL = 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q8_0.gguf'
 
 // GitHub Pages sends gzip even when Brotli or zstd is accepted (curl on netbr3ak.github.io, 2026-12-05).
 // The owner's budget (2026-12-05): under the 14,600 bytes of a first flight, 10 segments of 1,460.

@@ -71,16 +71,15 @@
 
   ;; n f32 values (n % 32 == 0) -> Q8 codes q and scales s, scale = max|x| / 127.
   (func $quant (export "quant") (param $x i32) (param $n i32) (param $q i32) (param $s i32)
-    (local $end i32) (local $m v128) (local $amax f32)
+    (local $end i32) (local $p i32) (local $m v128) (local $amax f32)
     (local.set $end (i32.add (local.get $x) (i32.shl (local.get $n) (i32.const 2))))
     (loop $block
-      (local.set $m (f32x4.max
-        (f32x4.max
-          (f32x4.max (f32x4.abs (v128.load (local.get $x))) (f32x4.abs (v128.load offset=16 (local.get $x))))
-          (f32x4.max (f32x4.abs (v128.load offset=32 (local.get $x))) (f32x4.abs (v128.load offset=48 (local.get $x)))))
-        (f32x4.max
-          (f32x4.max (f32x4.abs (v128.load offset=64 (local.get $x))) (f32x4.abs (v128.load offset=80 (local.get $x))))
-          (f32x4.max (f32x4.abs (v128.load offset=96 (local.get $x))) (f32x4.abs (v128.load offset=112 (local.get $x)))))))
+      (local.set $m (f32x4.splat (f32.const 0)))
+      (local.set $p (local.get $x))
+      (loop $max
+        (local.set $m (f32x4.max (local.get $m) (f32x4.abs (v128.load (local.get $p)))))
+        (local.set $p (i32.add (local.get $p) (i32.const 16)))
+        (br_if $max (i32.lt_u (local.get $p) (i32.add (local.get $x) (i32.const 128)))))
       (local.set $amax (f32.max
         (f32.max (f32x4.extract_lane 0 (local.get $m)) (f32x4.extract_lane 1 (local.get $m)))
         (f32.max (f32x4.extract_lane 2 (local.get $m)) (f32x4.extract_lane 3 (local.get $m)))))
@@ -196,9 +195,10 @@
       (br_if $row (i32.lt_u (local.get $out) (local.get $end)))))
 
   ;; Approximate LM head: out[r] ~ dot(row r, x) from the high nibble plane alone (see repack_split), half
-  ;; the bytes of matmul. A nibble n stands for the centre of its 16 codes, 16n - 120, so a block sums to
-  ;; 16 * dot(n, x) - 120 * sum(x). The nibbles (0..15) are the 7-bit operand of the relaxed dot, the signed
-  ;; codes x (from quant) the other: no sign trick. sums: scratch for 120 * sum(x) of each block.
+  ;; the bytes of matmul. A nibble n stands for the centre of its 16 codes, 16n - 120.5, so twice a block
+  ;; is 32 * dot(n, x) - 241 * sum(x), and the scale takes the half back. The nibbles (0..15) are the 7-bit
+  ;; operand of the relaxed dot, the signed codes x (from quant) the other: no sign trick. sums: scratch
+  ;; for 241 * sum(x) of each block.
   ;; Returns the largest of the rows' results.
   (func (export "matmul_hi") (param $w i32) (param $ws i32) (param $rows i32) (param $cols i32)
                              (param $x i32) (param $xs i32) (param $sums i32) (param $out i32) (result f32)
@@ -211,7 +211,7 @@
     (loop $sum
       (local.set $d0 (i32x4.relaxed_dot_i8x16_i7x16_add_s (v128.load (local.get $xp)) (i8x16.splat (i32.const 1))
         (i32x4.relaxed_dot_i8x16_i7x16_add_s (v128.load offset=16 (local.get $xp)) (i8x16.splat (i32.const 1)) (v128.const i32x4 0 0 0 0))))
-      (i32.store (local.get $sp) (i32.mul (i32.const 120) (i32.add
+      (i32.store (local.get $sp) (i32.mul (i32.const 241) (i32.add
         (i32.add (i32x4.extract_lane 0 (local.get $d0)) (i32x4.extract_lane 1 (local.get $d0)))
         (i32.add (i32x4.extract_lane 2 (local.get $d0)) (i32x4.extract_lane 3 (local.get $d0))))))
       (local.set $xp (i32.add (local.get $xp) (i32.const 32)))
@@ -235,7 +235,7 @@
         (local.set $h (v128.load offset=48 (local.get $wp)))
         (local.set $d3 (i32x4.relaxed_dot_i8x16_i7x16_add_s (v128.load offset=96 (local.get $xp)) (v128.and (local.get $h) (local.get $low)) (v128.const i32x4 0 0 0 0)))
         (local.set $d3 (i32x4.relaxed_dot_i8x16_i7x16_add_s (v128.load offset=112 (local.get $xp)) (i8x16.shr_u (local.get $h) (i32.const 4)) (local.get $d3)))
-        ;; [16 * dot - 120 * sum] of the four blocks, reduced as in matmul
+        ;; [32 * dot - 241 * sum] of the four blocks, reduced as in matmul
         (local.set $d0 (i32x4.add
           (i8x16.shuffle 0 1 2 3 8 9 10 11 16 17 18 19 24 25 26 27 (local.get $d0) (local.get $d1))
           (i8x16.shuffle 4 5 6 7 12 13 14 15 20 21 22 23 28 29 30 31 (local.get $d0) (local.get $d1))))
@@ -244,10 +244,10 @@
           (i8x16.shuffle 4 5 6 7 12 13 14 15 20 21 22 23 28 29 30 31 (local.get $d2) (local.get $d3))))
         (local.set $d0 (i32x4.sub (i32x4.shl (i32x4.add
           (i8x16.shuffle 0 1 2 3 8 9 10 11 16 17 18 19 24 25 26 27 (local.get $d0) (local.get $d2))
-          (i8x16.shuffle 4 5 6 7 12 13 14 15 20 21 22 23 28 29 30 31 (local.get $d0) (local.get $d2))) (i32.const 4)) (v128.load (local.get $sp))))
+          (i8x16.shuffle 4 5 6 7 12 13 14 15 20 21 22 23 28 29 30 31 (local.get $d0) (local.get $d2))) (i32.const 5)) (v128.load (local.get $sp))))
         (local.set $acc (f32x4.add (local.get $acc)
           (f32x4.mul (f32x4.convert_i32x4_s (local.get $d0)) (f32x4.mul
-            (f32x4.mul (i32x4.shl (v128.load16x4_u (local.get $ws)) (i32.const 13)) (v128.const f32x4 0x1p112 0x1p112 0x1p112 0x1p112))
+            (f32x4.mul (i32x4.shl (v128.load16x4_u (local.get $ws)) (i32.const 13)) (v128.const f32x4 0x1p111 0x1p111 0x1p111 0x1p111))
             (f32x4.mul (i32x4.shl (v128.load16x4_u (local.get $xsp)) (i32.const 13)) (v128.const f32x4 0x1p112 0x1p112 0x1p112 0x1p112))))))
         (local.set $wp (i32.add (local.get $wp) (i32.const 64)))
         (local.set $xp (i32.add (local.get $xp) (i32.const 128)))
@@ -481,22 +481,17 @@
 
   ;; One Q8 row of n values (n % 32 == 0) to f32: the embedding lookup.
   (func (export "dequant") (param $q i32) (param $s i32) (param $n i32) (param $out i32)
-    (local $end i32) (local $c v128) (local $lo v128) (local $hi v128) (local $i i32)
-    (local.set $end (i32.add (local.get $q) (local.get $n)))
-    (loop $block
-      (local.set $c (f32x4.splat (call $f32 (i32.load16_u (local.get $s)))))
-      (local.set $i (i32.const 0))
-      (loop $half
-        (local.set $lo (i16x8.extend_low_i8x16_s (v128.load (local.get $q))))
-        (local.set $hi (i16x8.extend_high_i8x16_s (v128.load (local.get $q))))
-        (v128.store (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_low_i16x8_s (local.get $lo)))))
-        (v128.store offset=16 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_high_i16x8_s (local.get $lo)))))
-        (v128.store offset=32 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_low_i16x8_s (local.get $hi)))))
-        (v128.store offset=48 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_high_i16x8_s (local.get $hi)))))
-        (local.set $q (i32.add (local.get $q) (i32.const 16)))
-        (local.set $out (i32.add (local.get $out) (i32.const 64)))
-        (local.set $i (i32.add (local.get $i) (i32.const 1)))
-        (br_if $half (i32.lt_u (local.get $i) (i32.const 2))))
-      (local.set $s (i32.add (local.get $s) (i32.const 2)))
-      (br_if $block (i32.lt_u (local.get $q) (local.get $end)))))
+    (local $i i32) (local $c v128) (local $lo v128) (local $hi v128)
+    (loop $next
+      ;; the scale of block i / 32
+      (local.set $c (f32x4.splat (call $f32 (i32.load16_u (i32.add (local.get $s) (i32.shl (i32.shr_u (local.get $i) (i32.const 5)) (i32.const 1)))))))
+      (local.set $lo (i16x8.extend_low_i8x16_s (v128.load (i32.add (local.get $q) (local.get $i)))))
+      (local.set $hi (i16x8.extend_high_i8x16_s (v128.load (i32.add (local.get $q) (local.get $i)))))
+      (v128.store (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_low_i16x8_s (local.get $lo)))))
+      (v128.store offset=16 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_high_i16x8_s (local.get $lo)))))
+      (v128.store offset=32 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_low_i16x8_s (local.get $hi)))))
+      (v128.store offset=48 (local.get $out) (f32x4.mul (local.get $c) (f32x4.convert_i32x4_s (i32x4.extend_high_i16x8_s (local.get $hi)))))
+      (local.set $out (i32.add (local.get $out) (i32.const 64)))
+      (local.set $i (i32.add (local.get $i) (i32.const 16)))
+      (br_if $next (i32.lt_u (local.get $i) (local.get $n)))))
 )

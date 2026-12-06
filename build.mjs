@@ -4,6 +4,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { deflateRawSync, gzipSync } from 'node:zlib'
 import { build, transform } from 'esbuild'
+import { minify } from 'terser'
 import initWabt from 'wabt'
 
 const wabt = await initWabt()
@@ -19,26 +20,39 @@ await WebAssembly.compile(wasm) // V8 validates: the wabt.js validator rejects s
 writeFileSync('llm.wasm', wasm)
 
 const [engine] = (await build({
-  entryPoints: ['worker.js'], bundle: true, format: 'iife', minify: true, write: false,
+  entryPoints: ['worker.js'], bundle: true, format: 'esm', minify: true, write: false,
+  // Internal property names only: never message fields, wasm exports or names the platform defines.
+  mangleProps: /^(dim|hidden|layers|heads|kvHeads|headDim|eps|theta|vocab|kvSlot|attnNorm|ffnNorm|qNorm|kNorm|qkv|gate|up|down|rows|cols|hi|lo|embed|outNorm|dest|kv|kq|ks|vq|vs|local|att|ffn|logits|maxima|ctl|stage|tmp|norm|scores|signed|sums|pages|meta|tensors|dims|dataOffset|blocks|gguf|ids|ranks|utf8|userDefined|bpe|kept|offer|chunks|op|barrier|fail|parallel|serve|forward|outputRows|embedRow|output|qkNorm|pairRope|normQuant|attention|temperature|topK|topP|fast|newline|NONE|ALL|TOP)$/,
   // Deflated first: in plain base64 gzip finds little of the wasm's repetition (the page was 638 bytes larger).
   define: { WASM: JSON.stringify(deflateRawSync(wasm, { level: 9 }).toString('base64')) },
 })).outputFiles
-if (/<\/script|<!--/i.test(engine.text)) throw new Error('the engine bundle would end its script element early')
+// terser after esbuild: its extra passes took 222 bytes more off the gzipped page (2026-12-06).
+const terse = async code => (await minify(code, { module: true, ecma: 2022, compress: { passes: 3 }, mangle: { toplevel: true } })).code
+const engineCode = await terse(engine.text)
+if (/<\/script|<!--/i.test(engineCode)) throw new Error('the engine bundle would end its script element early')
 
 const page = readFileSync('index.html', 'utf8')
-const inline = async (pattern, loader) => (await transform(page.match(pattern)[1], { loader, minify: true })).code.trim()
-const css = await inline(/<style>([\s\S]*?)<\/style>/, 'css')
-const js = await inline(/<script type="module">([\s\S]*?)<\/script>/, 'js')
+const inline = async (pattern, options) => (await transform(page.match(pattern)[1], { minify: true, ...options })).code.trim()
+const css = await inline(/<style>([\s\S]*?)<\/style>/, { loader: 'css' })
+// A module's top-level names are its own, so esbuild may shorten them only when told it is one.
+// mcp.js stays a file of its own: the page imports it only when a server is first connected.
+const [pageBundle] = (await build({
+  stdin: { contents: page.match(/<script type="module">([\s\S]*?)<\/script>/)[1], resolveDir: '.', loader: 'js' },
+  bundle: true, format: 'esm', minify: true, write: false, external: ['./mcp.js'],
+})).outputFiles
+const js = await terse(pageBundle.text)
+const mcp = await terse((await transform(readFileSync('mcp.js', 'utf8'), { loader: 'js', format: 'esm', minify: true })).code)
 const html = page.replace(/>\s+</g, '><')
   .replace(/<style>[\s\S]*?<\/style>/, () => `<style>${css}</style>`)
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => `<script type="module">${js}</script>`)
-  .replace('<script type="text/plain" id="engine"></script>', () => `<script type="text/plain" id="engine">${engine.text.trim()}</script>`)
+  .replace('<script type="text/plain" id="engine"></script>', () => `<script type="text/plain" id="engine">${engineCode}</script>`)
 
 const sw = (await transform(readFileSync('sw.js', 'utf8'), { loader: 'js', minify: true })).code
 
 mkdirSync('dist', { recursive: true })
 writeFileSync('dist/index.html', html)
 writeFileSync('dist/sw.js', sw)
+writeFileSync('dist/mcp.js', mcp)
 copyFileSync('og.png', 'dist/og.png') // the link preview image, never loaded by the page
 writeFileSync('dist/.nojekyll', '') // GitHub Pages serves the files as they are
 const kb = bytes => `${(bytes / 1024).toFixed(1)} KB`

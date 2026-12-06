@@ -4,13 +4,15 @@
 // memory. build.mjs bundles it into the page and defines WASM (llm.wasm, deflated, in base64).
 import { readHeader, plan, loadWeights, fillRope, Engine, sample, BATCH, CTX, LOGITS } from './engine.js'
 import { Tokenizer } from './tokenizer.js'
+import { prompt } from './chat.js'
 
-const MODEL = 'https://huggingface.co/Qwen/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q8_0.gguf'
-// Qwen3 recommendations for each mode (model card).
-const SAMPLING = { think: { temperature: 0.6, topK: 20, topP: 0.95 }, fast: { temperature: 0.7, topK: 20, topP: 0.8 } }
+// Pinned to a revision: the file under a URL never changes, so neither does a copy the browser kept.
+const MODEL = 'https://huggingface.co/openbmb/MiniCPM5-1B-GGUF/resolve/5385560dd3e232bcc3577fd9442c332cad2facbd/MiniCPM5-1B-Q8_0.gguf'
+// MiniCPM5 model card for each mode; it names no top-k, so 50, the default of HF generate.
+const SAMPLING = { think: { temperature: 0.9, topK: 50, topP: 0.95 }, fast: { temperature: 0.7, topK: 50, topP: 0.95 } }
 const wasm = new Response(new Blob([Uint8Array.from(atob(WASM), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()
 
-let engine, tokenizer, vocab, special
+let engine, tokenizer, vocab, ends
 let kvIds = [] // token ids whose K and V sit in the cache, position by position
 let queue = Promise.resolve(), stopped = false, broken = false, draftSeq = 0, chatsWaiting = 0
 
@@ -63,14 +65,9 @@ async function load(threads, url) {
   tokenizer = new Tokenizer(header.gguf.meta)
   const unused = header.gguf.meta['tokenizer.ggml.token_type'].indexOf(5) // padding rows of the tied head
   vocab = unused < 0 ? p.c.vocab : unused
-  special = { start: tokenizer.id('<|im_start|>'), end: [tokenizer.id('<|im_end|>'), tokenizer.id('<|endoftext|>')], newline: tokenizer.encode('\n') }
+  ends = [tokenizer.id('<|im_end|>'), tokenizer.id('</s>')]
   postMessage({ type: 'ready', threads, ms: performance.now() - started, fromCache, context: CTX })
 }
-
-// ChatML; earlier answers go in without their thinking, as the Qwen3 template does.
-const turn = (role, text) => [special.start, ...tokenizer.encode(`${role}\n${text}`), special.end[0], ...special.newline]
-const history = messages => messages.flatMap(m => turn(m.role, m.role === 'assistant' ? m.text.replace(/<think>[\s\S]*?<\/think>\s*/, '') : m.text))
-const prompt = (messages, think) => [...history(messages), special.start, ...tokenizer.encode(think ? 'assistant\n' : 'assistant\n<think>\n\n</think>\n\n')]
 
 function sharedPrefix(ids, limit) {
   let n = 0
@@ -93,18 +90,22 @@ async function prefill(ids, from, logits, cut) {
 }
 
 async function chat(messages, think) {
-  let ids = prompt(messages, think)
-  while (ids.length > CTX / 2 && messages.length > 1) ids = prompt(messages = messages.slice(1), think) // keep room to answer
+  // Room to answer: the oldest turns go first, never the system message (the MCP tools), the last question
+  // or what followed it (the tool calls and results of its answer).
+  const keep = messages[0].role === 'system' ? 1 : 0, question = messages.findLast(m => m.role === 'user')
+  let ids = prompt(tokenizer, messages, think)
+  while (ids.length > CTX / 2 && messages[keep] !== question) ids = prompt(tokenizer, messages = messages.toSpliced(keep, 1), think)
   if (ids.length >= CTX) return void postMessage({ type: 'refused', text: `This message is ${ids.length} tokens long and the context holds ${CTX}. Shorten it and send it again.` })
   const reuse = sharedPrefix(ids, ids.length - 1) // the last id must run for its logits
   const t0 = performance.now()
   const done = await prefill(ids, reuse, LOGITS.TOP, () => stopped)
   const t1 = performance.now()
   const decoder = new TextDecoder(), sampling = think ? SAMPLING.think : SAMPLING.fast
+  if (think) postMessage({ type: 'token', text: '<think>\n' }) // in the prompt, so the answer reads as the model wrote it
   let n = 0
   while (done === ids.length && kvIds.length < CTX && !stopped) {
     const top = engine.top(vocab), id = top.ids[sample(top.logits, top.logits.length, sampling, Math.random)]
-    if (special.end.includes(id)) break
+    if (ends.includes(id)) break
     n++
     postMessage({ type: 'token', text: decoder.decode(tokenizer.bytes[id], { stream: true }) })
     engine.tokens[0] = id
@@ -120,7 +121,7 @@ async function chat(messages, think) {
 // Reads the whole prompt Send would make (history, the message being typed, the template tail) into the
 // cache, so Send has only its last token left. No logits: nothing is sampled before Send.
 async function draft(messages, text, think, seq) {
-  const ids = prompt([...messages, { role: 'user', text }], think)
+  const ids = prompt(tokenizer, [...messages, { role: 'user', text }], think)
   if (ids.length > CTX / 2) return
   await prefill(ids, sharedPrefix(ids, ids.length), LOGITS.NONE, () => seq !== draftSeq || chatsWaiting > 0)
 }

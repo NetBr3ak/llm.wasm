@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "terser": "5.51.4",
     "wabt": "1.0.39"
   }
 }

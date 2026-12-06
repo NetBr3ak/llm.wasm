@@ -1,7 +1,16 @@
-// Byte-level BPE for Qwen3 (GGUF "gpt2" model, "qwen2" pretokenizer), built from the GGUF metadata.
+// Byte-level BPE (GGUF "gpt2" model) for Qwen3 and MiniCPM5, built from the GGUF metadata.
 
-// Qwen2 pretokenizer from tokenizer.json, with (?i:...) expanded because not every engine has regexp modifiers.
-const SPLIT = /'(?:[sS]|[tT]|[rR][eE]|[vV][eE]|[mM]|[lL][lL]|[dD])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/gu
+// The pretokenizers of their tokenizer.json files, with (?i:...) expanded because not every engine has regexp
+// modifiers. Qwen3 (GGUF pre "qwen2") normalizes to NFC and splits single digits. MiniCPM5 (its GGUF says
+// "llama-bpe") does not normalize, splits digits off in runs of up to 3 first, then splits each other piece.
+const QWEN2 = /'(?:[sStTmMdD]|[rR][eE]|[vV][eE]|[lL][lL])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/gu
+const DIGITS = /(\p{N}{1,3})/u
+const MINICPM5 = /'(?:[sStTmMdD]|[rR][eE]|[vV][eE]|[lL][lL])|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}+| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+/gu
+const words = {
+  qwen2: text => Array.from(text.normalize('NFC').matchAll(QWEN2), m => m[0]),
+  'llama-bpe': text => text.split(DIGITS).flatMap((part, i) => i % 2 ? [part] : Array.from(part.matchAll(MINICPM5), m => m[0])),
+}
+const escape = token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 // GPT-2 byte-to-unicode map: printable bytes map to themselves, the rest to U+0100 and up.
 const BYTE_CHAR = [], CHAR_BYTE = new Map()
@@ -14,8 +23,9 @@ for (let b = 0, n = 0; b < 256; b++) {
 
 export class Tokenizer {
   constructor(meta) {
-    const tokens = meta['tokenizer.ggml.tokens']
-    this.tokens = tokens
+    const tokens = meta['tokenizer.ggml.tokens'], pre = meta['tokenizer.ggml.pre']
+    if (!words[pre]) throw new Error(`pretokenizer ${pre} is not supported`)
+    this.words = words[pre]
     this.ids = new Map(tokens.map((t, i) => [t, i]))
     this.ranks = new Map(meta['tokenizer.ggml.merges'].map((m, i) => [m, i]))
     this.cache = new Map()
@@ -23,8 +33,13 @@ export class Tokenizer {
     const type = meta['tokenizer.ggml.token_type']
     // User-defined tokens (<think>, <tool_call>) are matched inside text, as llama.cpp and HF do;
     // control tokens (<|im_end|>) never are, so typed text cannot forge a turn boundary.
-    const userDefined = tokens.filter((_, i) => type[i] === 4).map(t => t.replace(/[|<>/\\[\]]/g, '\\$&'))
-    this.userDefined = new RegExp(`(${userDefined.join('|')})`)
+    this.userDefined = new RegExp(`(${tokens.filter((_, i) => type[i] === 4).map(escape).join('|')})`)
+    // Template text matches the other added tokens too (<function, <tools>), longest first, as HF does, but
+    // never those that open or close a turn or a tool result: chat.js writes them by id. A tool description
+    // or an answer read back may hold their text, and must not forge a turn with it.
+    const turn = /^(<\|.*\|>|<\/?s>|<\/?tool_response>)$/
+    const added = tokens.filter((t, i) => (type[i] === 3 || type[i] === 4) && !turn.test(t)).sort((a, b) => b.length - a.length)
+    this.added = new RegExp(`(${added.map(escape).join('|')})`)
     // Control and user-defined tokens (<|im_end|>, <think>) print as their text, the rest as bytes.
     this.bytes = tokens.map((t, i) => type[i] === 1 ? Uint8Array.from(t, c => CHAR_BYTE.get(c)) : this.utf8.encode(t))
   }
@@ -35,18 +50,22 @@ export class Tokenizer {
     return id
   }
 
-  // HF normalizes to NFC (tokenizer.json); llama.cpp does not, so fixtures are made from NFC text.
+  // Typed text: control tokens (<|im_end|>) stay plain text, so it cannot forge a turn boundary.
   encode(text) {
-    const out = []
-    text.normalize('NFC').split(this.userDefined).forEach((piece, i) => {
-      if (i % 2) return out.push(this.id(piece))
-      for (const [word] of piece.matchAll(SPLIT)) {
-        let ids = this.cache.get(word)
-        if (!ids) this.cache.set(word, ids = this.bpe(word))
-        out.push(...ids)
-      }
-    })
-    return out
+    return this.split(text, this.userDefined)
+  }
+
+  // Template text: the markup tokens of the template are one id each, the turn tokens stay text.
+  encodeTemplate(text) {
+    return this.split(text, this.added)
+  }
+
+  split(text, special) {
+    return text.split(special).flatMap((piece, i) => i % 2 ? [this.id(piece)] : this.words(piece).flatMap(word => {
+      let ids = this.cache.get(word)
+      if (!ids) this.cache.set(word, ids = this.bpe(word))
+      return ids
+    }))
   }
 
   bpe(word) {

@@ -5,8 +5,8 @@ import { readHeader, plan, loadWeights, fillRope, Engine } from '../engine.js'
 import { Tokenizer } from '../tokenizer.js'
 import { MODEL } from './model-path.mjs'
 
-export async function openEngine(threads = 1) {
-  const chunks = createReadStream(MODEL, { highWaterMark: 1 << 20 })[Symbol.asyncIterator]()
+export async function openEngine(threads = 1, file = MODEL) {
+  const chunks = createReadStream(file, { highWaterMark: 1 << 20 })[Symbol.asyncIterator]()
   const header = await readHeader(chunks)
   const p = plan(header.gguf, threads)
   const memory = new WebAssembly.Memory({ initial: p.pages, maximum: p.pages, shared: true })
