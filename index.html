@@ -195,7 +195,9 @@ const messages = [] // { role, text } and { role: 'tool', results }, the convers
 let mcp // mcp.js, imported on the first click on Tools: a page that never opens Tools never loads it
 const ROUNDS = 5 // tool calls the model may make for one question before it must answer
 let context, answer, draftTimer, busy = false, halted = false, rounds = 0 // answer: the reply being written, see startAnswer()
-const conversation = () => mcp?.tools().length ? [{ role: 'system', text: mcp.system() }, ...messages] : messages
+// The model card names no system prompt. This one made answers better in a blind test (README, Chat quality).
+const SYSTEM = "You are MiniCPM5 by OpenBMB, running in the user's browser. Reply in the user's language."
+const conversation = () => [{ role: 'system', text: mcp?.tools().length ? `${SYSTEM}\n\n${mcp.system()}` : SYSTEM }, ...messages]
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`
