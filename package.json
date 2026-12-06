@@ -8,8 +8,6 @@
     "start": "node build.mjs && node serve.mjs"
   },
   "devDependencies": {
-    "esbuild": "0.28.2",
-    "terser": "5.51.4",
-    "wabt": "1.0.39"
+    "esbuild": "0.28.2"
   }
 }
