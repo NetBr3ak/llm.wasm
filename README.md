@@ -2,7 +2,7 @@
 
 Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://netbr3ak.github.io/llm.wasm/
 
-The app is one HTML file, `dist/index.html`: 31,357 bytes, or 14,369 bytes with gzip -9 (node:zlib, 2026-12-06; GitHub Pages sends gzip, not Brotli). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+The app is one HTML file, `dist/index.html`: 31,812 bytes, or 14,564 bytes with gzip -9 (node:zlib, 2026-12-06; GitHub Pages sends gzip, not Brotli). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
 
 ```sh
 npm ci
@@ -74,6 +74,24 @@ Attention goes out by query head (16 work units), not by KV head: MiniCPM5 has o
 
 Load: first visit with the 1.15 GB download, 18.2 s in Chromium 156 and 16.3 s in Firefox 157 (depends on the connection); from the browser cache 1.7 to 2.3 s in Chromium and 5.5 s in Firefox. Both on 4 threads, axe-core with no violations at 1280 and 375 px (Tools panel open too), no console errors.
 
+### Chat quality, 2026-12-06
+
+A user chat went wrong: "Hi!" got a reply in Chinese, and "Kim jesteś?" ("Who are you?") got "Hi! 😊". The engine is not the cause: the prompt ids match those of llama.cpp (llama-server, same GGUF) and so do the first-token probabilities. MiniCPM5 1B is trained on English and Chinese only (model card), so it drifts into Chinese and writes poor Polish.
+
+Test: `node bench/chat.mjs <out.jsonl>` writes 39 answers per setup: 13 questions (10 in Polish or in a Polish chat, 3 in English) in 9 conversations, each with 3 seeds, the page's sampling and TOP head. Two Claude Opus 5.5 judges scored each answer alone, blind (answers shuffled, setup hidden): reply in the user's language (0 or 1), right answer (0 to 2), fluency (0 to 2). They gave the same three scores to 184 to 195 of 195 answers in round 1 and to 115 of 117 in round 2. Setup C was judged in both rounds: answer 0.71, then 0.72.
+
+| Setup | Answer | Fluency | Language | Answers with Chinese | Tokens per answer |
+|---|---|---|---|---|---|
+| A: no system prompt, as before | 0.50 | 0.95 | 0.62 | 8 of 39 | 81 |
+| B: Chinese, Japanese and Korean tokens blocked | 0.46 | 1.03 | 0.77 | 0 | 78 |
+| C: B and a long prompt (S1) | 0.71 | 1.24 | 0.62 | 0 | 61 |
+| C3: B and a short prompt, the page now | 0.67 | 1.18 | 0.72 | 0 | 44 |
+| C4: B and the short prompt without "Reply in the user's language" | 0.71 | 1.38 | 0.56 | 0 | 68 |
+
+The prompts are in `bench/chat.mjs`. S1 made the page 14,604 bytes with gzip, over the budget, so the page has C3. With thinking on (S1, T 0.9) the answer score was 0.67 and answers took 266 tokens; a prompt with only the language rule scored 0.53.
+
+English questions got 2.00 of 2 in C, D, E and C3, 1.94 in C4, 1.56 in A. Polish questions got 0.08 to 0.33 in every setup: the model often answers them in English (round 1: 0.35 for those answers) or in broken Polish (0.07). A blocked token is only allowed when the user writes Chinese, Japanese or Korean characters.
+
 ### Qwen3 0.6B, the first model, until 2026-12-06
 
 The engine ran Qwen3 0.6B before MiniCPM5. Its measurements (quality, speed in Node, Chrome and Firefox, load) are in the README of commit 16c133a.
@@ -90,4 +108,4 @@ Web performance techniques considered and left out:
 - A BYOB reader that streams the download straight into the wasm memory: `read(view)` rejects a view of shared memory, and the loader repacks every block through a staging buffer anyway.
 - A preconnect to Hugging Face: the model URL redirects to a CDN host, and one saved handshake is under 1 % of the 16.3 s first load.
 - A matmul kernel for 2 rows x 2 tokens per inner loop, which shares each weight, sign and activation load between two dot products: 14 to 19 % more multiply-adds per second on one core with the same bits (a scratch benchmark outside the repository, 2026-12-06), but it adds 2,435 bytes of wasm and makes the page 15,104 bytes with gzip, over the 14,599 of the first flight.
-- Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,568 bytes instead of 14,369, but only a host that serves precompressed files gets that size to the browser.
+- Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,720 bytes instead of 14,564, but only a host that serves precompressed files gets that size to the browser.
