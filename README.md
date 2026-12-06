@@ -58,17 +58,19 @@ Quality against the F16 model (OpenBMB's `MiniCPM5-1B-F16.gguf`): wikitext-2 tes
 | llama.cpp CPU | Q8_0 | q8_0 | 0.00232 | 96.37 % | 1.0021 |
 | llm.wasm | Q8_0 | int8, Hadamard | 0.00227 | 96.61 % | 1.0031 |
 
-Speed, 4 threads. Other work ran on the machine during some runs (a cargo build during the Node runs), so the ranges are wide:
+Speed, 4 threads, Node 26, `node bench/ab.mjs . . 3`: the same checkout as both versions, so each row has two medians of 3 runs. Decode uses the page's TOP head. Load average 3.4 to 6.8 (other work on the machine):
 
-| Where | Prefill | Decode |
-|---|---|---|
-| Node 26, prompts of 17 and 500 tokens, 47 tokens written, 3 runs each | 64.9 to 81.1 tokens/s | 46.4 to 55.2 tokens/s |
-| Node 26, 96 tokens written after a short prompt, 6 runs | | 56.8 to 70.6 tokens/s |
-| Chromium 156 (Playwright), 5 answers of 25 to 118 tokens | | 31.1 to 61.5 tokens/s |
-| Chromium 156, after reading a tool result of 1,525 tokens | 72 tokens/s | 38.8 tokens/s |
-| Firefox 157 (Playwright), answers of 502 and 625 tokens | | 22.1 to 32.7 tokens/s |
+| Case | Tokens/s |
+|---|---|
+| Prefill, 17 tokens | 122 and 143 |
+| Prefill, 500 tokens | 128 and 121 |
+| Prefill, 1,500 tokens | 89 and 92 |
+| Decode, 64 tokens after 100 | 47 and 59 |
+| Decode, 64 tokens after 2,000 | 39 and 37 |
 
-Prefill is barely faster than decode, while Qwen3 0.6B read prompts 2.2 times faster than it wrote. Why is not measured yet.
+Earlier Node runs, during a cargo build, read prompts at 65 to 81 tokens/s. In the browser, first MiniCPM5 build: Chromium 156 (Playwright) wrote 5 answers of 25 to 118 tokens at 31.1 to 61.5 tokens/s and read a tool result of 1,525 tokens at 72 tokens/s; Firefox 157 wrote answers of 502 and 625 tokens at 22.1 to 32.7 tokens/s. Their machine load was not recorded.
+
+Attention goes out by query head (16 work units), not by KV head: MiniCPM5 has only 2 KV heads, so before the split 2 of 4 threads attended and 2 waited. Both versions in one process on one set of weights, passes alternating (`node bench/ab.mjs <worktree of the commit before> . 5`, 2026-12-06, load average 4 to 11): decode with the TOP head at 2,000 tokens of context went from 21.1 to 30.9 tokens/s (median of 5 paired ratios +45 %; a second run +40 %). The run of the table above is the control: the same code against itself gave paired ratios of 0.94 to 1.08 for that row, so the gain is real. Prefill of 1,500 tokens was faster in all 6 pairs (median +9.7 %), but the control spread for that row is 0.87 to 1.26; prompts of 17 and 500 tokens and decode at 100 tokens changed inside the noise.
 
 Load: first visit with the 1.15 GB download, 18.2 s in Chromium 156 and 16.3 s in Firefox 157 (depends on the connection); from the browser cache 1.7 to 2.3 s in Chromium and 5.5 s in Firefox. Both on 4 threads, axe-core with no violations at 1280 and 375 px (Tools panel open too), no console errors.
 

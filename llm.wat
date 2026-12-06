@@ -23,7 +23,7 @@
       (local.set $blocks (i32.sub (local.get $blocks) (i32.const 1)))
       (br $next))))
 
-  ;; The tied embedding and LM head: GGUF Q8_0 blocks -> scales and two nibble planes of u = code + 128.
+  ;; The LM head (output.weight): GGUF Q8_0 blocks -> scales and two nibble planes of u = code + 128.
   ;; The high plane alone is a 4-bit copy of the matrix for the approximate head (matmul_hi); join puts
   ;; the planes back together. In each block, plane byte j holds value j in its low nibble, j + 16 in its high.
   (func (export "repack_split") (param $src i32) (param $blocks i32) (param $hi i32) (param $lo i32) (param $s i32)
