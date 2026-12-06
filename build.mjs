@@ -22,7 +22,7 @@ writeFileSync('llm.wasm', wasm)
 const [engine] = (await build({
   entryPoints: ['worker.js'], bundle: true, format: 'esm', minify: true, write: false,
   // Internal property names only: never message fields, wasm exports or names the platform defines.
-  mangleProps: /^(dim|hidden|layers|heads|kvHeads|headDim|eps|theta|vocab|kvSlot|attnNorm|ffnNorm|qkv|gate|up|down|rows|cols|hi|lo|embed|outNorm|dest|kv|kq|ks|vq|vs|local|att|ffn|logits|maxima|ctl|stage|tmp|norm|scores|signed|sums|pages|meta|tensors|dims|dataOffset|blocks|gguf|ids|ranks|utf8|userDefined|bpe|kept|offer|chunks|op|barrier|fail|parallel|serve|forward|outputRows|output|normQuant|attention|temperature|topK|topP|fast|newline|NONE|ALL|TOP)$/,
+  mangleProps: /^(dim|hidden|layers|heads|kvHeads|headDim|qRows|qkvRows|eps|theta|vocab|kvSlot|attnNorm|ffnNorm|qkv|gate|up|down|rows|cols|hi|lo|embed|outNorm|dest|kv|kq|ks|vq|vs|local|att|ffn|logits|maxima|ctl|stage|tmp|norm|scores|signed|sums|pages|meta|tensors|dims|dataOffset|blocks|gguf|ids|ranks|utf8|userDefined|bpe|kept|offer|chunks|op|barrier|fail|parallel|serve|forward|outputRows|output|normQuant|storeKV|attend|temperature|topK|topP|fast|newline|NONE|ALL|TOP)$/,
   // Deflated first: in plain base64 gzip finds little of the wasm's repetition (the page was 638 bytes larger).
   define: { WASM: JSON.stringify(deflateRawSync(wasm, { level: 9 }).toString('base64')) },
 })).outputFiles

@@ -1,6 +1,6 @@
 // MiniCPM5 (GGUF arch llama) forward pass over the wasm kernels. Every thread runs the same code on one shared memory
 // (SPMD): matrix rows and attention heads are handed out in chunks through atomic counters, and
-// the threads meet at a barrier between dependent steps (5 per layer).
+// the threads meet at a barrier between dependent steps (6 per layer).
 import { parseGGUF, Q8_0, F32 } from './gguf.js'
 
 export const BATCH = 32 // prompt tokens per forward pass
@@ -28,6 +28,8 @@ export function config(meta) {
   }
   if (c.headDim !== 128) throw new Error('the rope and wsum kernels assume 128-value heads')
   if (c.vocab % HEAD_ROWS) throw new Error(`the head works in whole chunks of ${HEAD_ROWS} rows, and ${c.vocab} is not one`)
+  c.qRows = c.heads * c.headDim // rows of q, then of q, k and v together (the fused qkv matrix)
+  c.qkvRows = c.qRows + 2 * c.kvHeads * c.headDim
   return c
 }
 
@@ -39,7 +41,7 @@ export function plan(gguf, threads) {
   const f32 = n => alloc(4 * n)
   const q8 = (rows, cols) => ({ rows, cols, q: alloc(rows * cols), s: alloc(rows * cols / 16) })
   const act = (rows, cols) => ({ a: alloc(rows * cols), m: alloc(rows * cols), s: alloc(rows * cols / 16) })
-  const qRows = c.heads * c.headDim, kvRows = c.kvHeads * c.headDim
+  const { qRows } = c, kvRows = c.kvHeads * c.headDim
 
   const layers = Array.from({ length: c.layers }, (_, l) => ({
     kvSlot: l * c.kvHeads, attnNorm: f32(c.dim), ffnNorm: f32(c.dim),
@@ -74,7 +76,7 @@ export function plan(gguf, threads) {
   const rope = f32(CTX * c.headDim) // per position: 64 cosines, then 64 sines
   const shared = {
     h: f32(BATCH * c.dim), qkv: f32(BATCH * (qRows + 2 * kvRows)), att: act(BATCH, qRows), ffn: act(BATCH, c.hidden),
-    logits: f32(c.vocab), maxima: f32(c.vocab / HEAD_ROWS), top: f32(TOP), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL_COUNTERS + 2 + 5 * c.layers)), stage: alloc(STAGE + 34),
+    logits: f32(c.vocab), maxima: f32(c.vocab / HEAD_ROWS), top: f32(TOP), tokens: alloc(4 * BATCH), ctl: alloc(4 * (CTL_COUNTERS + 2 + 6 * c.layers)), stage: alloc(STAGE + 34),
   }
   const local = Array.from({ length: threads }, () => ({
     x: act(BATCH, c.dim), norm: f32(c.dim), tmp: f32(Math.max(ROWS, HEAD_ROWS)), gate: f32(ROWS), up: f32(ROWS),
@@ -177,7 +179,7 @@ export function fillRope(p, buffer) {
 export class Engine {
   constructor(k, buffer, p, tid) {
     Object.assign(this, { k, p, tid, threads: p.threads, local: p.local[tid] })
-    this.ctl = new Int32Array(buffer, p.shared.ctl, CTL_COUNTERS + 2 + 5 * p.c.layers)
+    this.ctl = new Int32Array(buffer, p.shared.ctl, CTL_COUNTERS + 2 + 6 * p.c.layers)
     this.tokens = new Int32Array(buffer, p.shared.tokens, BATCH)
     this.logits = new Float32Array(buffer, p.shared.logits, p.c.vocab)
     this.maxima = new Float32Array(buffer, p.shared.maxima, p.c.vocab / HEAD_ROWS)
@@ -234,8 +236,7 @@ export class Engine {
   }
 
   forward(T, pos, logits) {
-    const { k, p, local, tokens } = this, { c, shared } = p
-    const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim
+    const { k, p, local, tokens } = this, { c, shared } = p, { qkvRows } = c
     this.op = 0
     this.parallel(T, t => k.dequant(p.embed.q + tokens[t] * c.dim, p.embed.s + tokens[t] * c.dim / 16, c.dim, shared.h + 4 * t * c.dim))
     for (const w of p.layers) {
@@ -243,7 +244,9 @@ export class Engine {
       this.parallel(qkvRows / ROWS, i => {
         for (let t = 0; t < T; t++) this.matmul(w.qkv, i * ROWS, ROWS, local.x, t, shared.qkv + 4 * (t * qkvRows + i * ROWS))
       })
-      this.parallel(c.kvHeads, h => this.attention(w, h, T, pos))
+      // By query head, not by KV head: MiniCPM5 has 2 KV heads, too few to keep 4 threads busy.
+      this.parallel(c.kvHeads, h => this.storeKV(w, h, T, pos))
+      this.parallel(c.heads, qh => this.attend(w, qh, T, pos))
       this.parallel(c.dim / ROWS, i => {
         for (let t = 0; t < T; t++) {
           this.matmul(w.o, i * ROWS, ROWS, shared.att, t, local.tmp)
@@ -318,10 +321,9 @@ export class Engine {
     this.k.matmul(m.q + row * n, m.s + row * n / 16, rows, n, x.a + t * n, x.m + t * n, x.s + t * n / 16, out)
   }
 
-  // One KV head: store K and V for the T new positions, then attend for its query heads.
-  attention(w, h, T, pos) {
-    const { k, p: { c, kv, rope, shared }, local } = this
-    const qRows = c.heads * c.headDim, qkvRows = qRows + 2 * c.kvHeads * c.headDim, hd = c.headDim
+  // One KV head: rotate and store K and V for the T new positions.
+  storeKV(w, h, T, pos) {
+    const { k, p: { c, kv, rope, shared } } = this, { qRows, qkvRows, headDim: hd } = c
     const slot = w.kvSlot + h
     const kq = kv.kq + slot * CTX * hd, ks = kv.ks + slot * CTX * hd / 16, vq = kv.vq + slot * CTX * hd, vs = kv.vs + slot * CTX * hd / 16
     for (let t = 0; t < T; t++) {
@@ -333,8 +335,14 @@ export class Engine {
       k.hadamard(value)
       k.quant(value, hd, vq + at * hd, vs + at * hd / 16)
     }
-    const group = c.heads / c.kvHeads, scale = 1 / Math.sqrt(hd)
-    for (let t = 0; t < T; t++) for (let qh = h * group; qh < (h + 1) * group; qh++) {
+  }
+
+  // One query head: attend over the cache of its KV head for the T new positions.
+  attend(w, qh, T, pos) {
+    const { k, p: { c, kv, rope, shared }, local } = this, { qRows, qkvRows, headDim: hd } = c
+    const slot = w.kvSlot + Math.floor(qh / (c.heads / c.kvHeads)), scale = 1 / Math.sqrt(hd)
+    const kq = kv.kq + slot * CTX * hd, ks = kv.ks + slot * CTX * hd / 16, vq = kv.vq + slot * CTX * hd, vs = kv.vs + slot * CTX * hd / 16
+    for (let t = 0; t < T; t++) {
       const at = pos + t, query = shared.qkv + 4 * (t * qkvRows + qh * hd), out = t * qRows + qh * hd
       k.rope(query, rope + 4 * at * hd)
       k.hadamard(query)
