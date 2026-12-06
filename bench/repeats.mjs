@@ -16,6 +16,7 @@ const SETUPS = {
   RP12: { penalty: ctrl(1.2) },
   DRY: { penalty: (logits, ids, said, context) => lossOf(context)(logits, ids) },
   DRYA: { penalty: (logits, ids, said) => lossOf(said)(logits, ids) },
+  DRYC: { penalty: (logits, ids, said, context, text) => text.split('```').length % 2 === 0 ? logits : lossOf(said)(logits, ids) },
   T09: { temperature: 0.9 },
 }
 const CONVERSATIONS = [
@@ -75,7 +76,7 @@ else {
     while (reply.length < limit) {
       const top = engine.top()
       let logits = top.logits.map((logit, j) => cjk[top.ids[j]] ? -Infinity : logit)
-      if (setup.penalty) logits = setup.penalty(logits, top.ids, said, kvIds)
+      if (setup.penalty) logits = setup.penalty(logits, top.ids, said, kvIds, utf8.decode(Uint8Array.from(reply.flatMap(id => [...tokenizer.bytes[id]]))))
       const id = top.ids[sample(logits, logits.length, sampling, random)]
       if (ends.includes(id)) break
       reply.push(id); said.push(id)

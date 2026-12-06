@@ -91,15 +91,19 @@ async function chat(messages, think) {
   const t1 = performance.now()
   const decoder = new TextDecoder(), sampling = think ? SAMPLING.think : SAMPLING.fast
   if (think) postMessage({ type: 'token', text: '<think>\n' })
-  let n = 0
+  const penalized = !think && !messages[0].text.includes('<tools>')
+  let n = 0, text = ''
   while (done === ids.length && kvIds.length < CTX && !stopped) {
-    const top = engine.top(), loss = think || messages[0].text.includes('<tools>') ? [] : repeats(said)
+    const inCode = text.split('```').length % 2 === 0
+    const top = engine.top(), loss = penalized && !inCode ? repeats(said) : []
     const logits = top.logits.map((logit, j) => blocked[top.ids[j]] ? -Infinity : logit - (loss[top.ids[j]] ?? 0))
     const id = top.ids[sample(logits, logits.length, sampling, Math.random)]
     if (ends.includes(id)) break
     n++
     said.push(id)
-    postMessage({ type: 'token', text: decoder.decode(tokenizer.bytes[id], { stream: true }) })
+    const piece = decoder.decode(tokenizer.bytes[id], { stream: true })
+    text += piece
+    postMessage({ type: 'token', text: piece })
     engine.tokens[0] = id
     engine.run(1, kvIds.length, LOGITS.TOP)
     kvIds.push(id)
