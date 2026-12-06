@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>llm.wasm: MiniCPM5 1B in your browser</title>
-<meta name="description" content="Chat with MiniCPM5 1B on your own processor: hand-written WebAssembly, 8-bit weights. Your messages stay in the page.">
+<title>llm.wasm: chat with AI locally</title>
+<meta name="description" content="Chat with AI locally">
 <link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
-<meta property="og:title" content="llm.wasm: MiniCPM5 1B in your browser">
-<meta property="og:description" content="Chat with MiniCPM5 1B on your own processor: hand-written WebAssembly, 8-bit weights. Your messages stay in the page.">
+<meta property="og:title" content="llm.wasm: chat with AI locally">
+<meta property="og:description" content="Chat with AI locally">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
@@ -50,7 +50,6 @@ header {
   font-size: 0.875rem;
 }
 .mark { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
-.model { color: var(--muted); }
 .think { margin-left: auto; display: flex; align-items: center; gap: 0.4rem; cursor: pointer; }
 .think input { width: 1rem; height: 1rem; accent-color: var(--accent); }
 
@@ -175,7 +174,6 @@ textarea:focus-visible { outline-offset: 0; }
 
 
 @media (max-width: 30rem) {
-  .model { display: none; }
   h2 { font-size: 1.5rem; }
   #intro { margin-top: 2vh; }
 }
@@ -292,7 +290,7 @@ function submit() {
 
 const handlers = {
   hello({ ok, cached }) {
-    if (!ok) return fail('This browser cannot run the model.', 'It lacks WebAssembly relaxed SIMD or stream iteration. Use Chrome or Edge 124+ or Firefox 145+ on a computer.')
+    if (!ok) return fail('This browser cannot run the model.', 'Use Chrome or Edge 124+ or Firefox 145+ on a computer.')
     load.disabled = false
     if (cached) start()
   },
@@ -304,13 +302,13 @@ const handlers = {
     progress.value = loaded / total
     status.textContent = `${Math.round(loaded / 1e6)} of ${Math.round(total / 1e6)} MB`
   },
-  ready({ threads, ms, fromCache, context: size }) {
+  ready({ ms, context: size }) {
     context = size
     progress.hidden = true
     $('start').remove()
     input.disabled = send.disabled = false
     input.focus()
-    status.textContent = `Ready in ${seconds(ms)} on ${threads === 1 ? '1 thread' : `${threads} threads`}${fromCache ? ', loaded from this browser' : ''}.`
+    status.textContent = `Ready in ${seconds(ms)}.`
   },
   note({ text }) { status.textContent = text },
   refused({ text }) {
@@ -330,7 +328,7 @@ const handlers = {
     if (answer?.writing) { answer.writing = false; render() }
     busy = false
     if (intro.isConnected) return fail(context ? 'The engine stopped.' : 'The model did not load.', text)
-    status.textContent = `The engine stopped: ${text}. Reload the page to start again.`
+    status.textContent = `The engine stopped: ${text}. Reload the page.`
   },
   token({ text }) {
     answer.tokens++
@@ -342,7 +340,7 @@ const handlers = {
       if (ms > 200) status.textContent = `Writing at ${rate(answer.tokens - 1, ms)}`
     })
   },
-  done({ prefill, decode, context: used }) {
+  done({ decode, context: used }) {
     cancelAnimationFrame(answer.frame)
     answer.writing = false
     messages.push({ role: 'assistant', text: answer.text })
@@ -350,7 +348,7 @@ const handlers = {
     if (todo.length && rounds++ < ROUNDS) { render(); return useTools(todo) }
     setBusy(false)
     draft()
-    status.textContent = `${todo.length ? `Stopped after ${ROUNDS} rounds of tool calls. ` : ''}Read ${count(prefill.tokens)} in ${seconds(prefill.ms)}, wrote ${decode.tokens} at ${rate(decode.tokens, decode.ms)}. Context: ${used} of ${context} tokens.`
+    status.textContent = `${todo.length ? `Stopped after ${ROUNDS} tool rounds. ` : ''}${count(decode.tokens)} at ${rate(decode.tokens, decode.ms)}. Context: ${used} of ${context}.`
     render()
   },
 }
@@ -379,14 +377,14 @@ clear.addEventListener('click', () => {
   messages.length = 0
   log.replaceChildren()
   answer = undefined
-  status.textContent = 'New chat.'
+  status.textContent = ''
   input.focus()
 })
 
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
   mcp.panel($('tools'), () => context && !busy && draft())
-}, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page to try again.` }), { once: true })
+}, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page.` }), { once: true })
 
 const threads = crossOriginIsolated ? Math.max(1, navigator.hardwareConcurrency >> 1) : 1
 const url = URL.createObjectURL(new Blob([$('engine').textContent], { type: 'text/javascript' }))
@@ -405,18 +403,17 @@ else boot()
 <body>
 <header>
   <h1 class="mark">llm.wasm</h1>
-  <span class="model">MiniCPM5 1B</span>
   <label class="think"><input type="checkbox" id="think"> Think first</label>
   <button id="tools">Tools</button>
   <button id="clear" disabled>New chat</button>
 </header>
 <main id="scroll" tabindex="0">
   <section id="intro">
-    <h2>A language model, running in this tab</h2>
-    <p id="pitch">Chat with MiniCPM5 1B on your own processor: hand-written WebAssembly, 8-bit weights. Your messages stay in the page.</p>
+    <h2>A language model in this tab</h2>
+    <p id="pitch">Chat with AI locally</p>
     <div id="start">
       <button id="load" disabled>Download the model (1.15 GB)</button>
-      <p id="note">One download. The browser keeps it, so the next visit loads from disk.</p>
+      <p id="note">Downloaded once, then loaded from this browser.</p>
     </div>
     <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
     <div id="alert" role="alert" hidden></div>
@@ -424,7 +421,7 @@ else boot()
   <div id="log" role="log" aria-label="Conversation"></div>
 </main>
 <form id="composer" aria-label="Message">
-  <textarea id="input" aria-label="Message" rows="1" placeholder="Message MiniCPM5" disabled></textarea>
+  <textarea id="input" aria-label="Message" rows="1" placeholder="Message" disabled></textarea>
   <button type="submit" id="send" disabled>Send</button>
   <p id="status" aria-live="polite"></p>
 </form>

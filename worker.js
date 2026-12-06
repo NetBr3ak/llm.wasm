@@ -57,7 +57,7 @@ async function load(threads, url) {
   ends = [tokenizer.id('<|im_end|>'), tokenizer.id('</s>')]
   const utf8 = new TextDecoder()
   cjk = tokenizer.bytes.map(bytes => CJK.test(utf8.decode(bytes)))
-  postMessage({ type: 'ready', threads, ms: performance.now() - started, fromCache, context: CTX })
+  postMessage({ type: 'ready', ms: performance.now() - started, context: CTX })
 }
 
 function sharedPrefix(ids, limit) {
@@ -82,7 +82,7 @@ async function chat(messages, think) {
   const keep = messages[0].role === 'system' ? 1 : 0, question = messages.findLast(m => m.role === 'user')
   let ids = prompt(tokenizer, messages, think)
   while (ids.length > CTX / 2 && messages[keep] !== question) ids = prompt(tokenizer, messages = messages.toSpliced(keep, 1), think)
-  if (ids.length >= CTX) return void postMessage({ type: 'refused', text: `This message is ${ids.length} tokens long and the context holds ${CTX}. Shorten it and send it again.` })
+  if (ids.length >= CTX) return void postMessage({ type: 'refused', text: `Too long: ${ids.length} tokens, the limit is ${CTX}.` })
   const reuse = sharedPrefix(ids, ids.length - 1)
   const said = messages.flatMap(m => m.role === 'assistant' ? [...tokenizer.encode(m.text), -1] : [])
   const blocked = messages.some(m => m.role === 'user' && CJK.test(m.text)) ? [] : cjk

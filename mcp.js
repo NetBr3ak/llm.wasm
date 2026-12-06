@@ -115,7 +115,7 @@ export function panel(button, changed) {
   form.popover = 'auto'
   form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">Nothing is saved: a server stays until you close the page. The server must allow this page (CORS).</p><ul id="servers"></ul>'
+  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
   const show = () => list.replaceChildren(...servers.map(server => {
     const item = document.createElement('li'), remove = document.createElement('button')
@@ -132,14 +132,14 @@ export function panel(button, changed) {
     try {
       const server = await connect(field.value.trim())
       const size = system([...servers, server].flatMap(s => s.tools)).length
-      if (size > TOOLS_CHARS) throw new Error(`its tools take ${size} characters with the others, more than the ${TOOLS_CHARS} that leave room to chat`)
+      if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
       servers.push(server)
       field.value = ''
       note.textContent = `Connected to ${server.name}: ${server.tools.length === 1 ? '1 tool' : `${server.tools.length} tools`}.`
       show()
       changed()
     } catch (error) {
-      note.textContent = `Not connected: ${error instanceof TypeError ? 'the server did not answer, or does not allow this page (CORS)' : error.message}.`
+      note.textContent = `Not connected: ${error instanceof TypeError ? 'no answer, or CORS blocks this page' : error.message}.`
     }
   }
   button.parentElement.after(form)
