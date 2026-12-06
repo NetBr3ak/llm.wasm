@@ -2,7 +2,7 @@
 
 Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://netbr3ak.github.io/llm.wasm/
 
-The app is one HTML file, `dist/index.html`: 31,812 bytes, or 14,564 bytes with gzip -9 (node:zlib, 2026-12-06; GitHub Pages sends gzip, not Brotli). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+The app is one HTML file, `dist/index.html`: 30,858 bytes, or 14,356 bytes with gzip -9 (node:zlib, 2026-12-06; GitHub Pages sends gzip, not Brotli). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
 
 ```sh
 npm ci
@@ -92,6 +92,32 @@ The prompts are in `bench/chat.mjs`. S1 made the page 14,604 bytes with gzip, ov
 
 English questions got 2.00 of 2 in C, D, E and C3, 1.94 in C4, 1.56 in A. Polish questions got 0.08 to 0.33 in every setup: the model often answers them in English (round 1: 0.35 for those answers) or in broken Polish (0.07). A blocked token is only allowed when the user writes Chinese, Japanese or Korean characters.
 
+### Repeats, 2026-12-06
+
+Another user chat went wrong. The model answered "dgf" with "I'm sorry, but I don't have any information about "dgf". Could you please provide more details?", gave the same answer with only the quoted word changed to "Siemka", "Co?" and "Do you speak polish?", and copied it word for word for "Nie" and "no". MiniCPM5 copies its own earlier answers.
+
+The page now holds it back with DRY (p-e-w, text-generation-webui pull request 5677, with the values its author recommends): a token that would extend a run of n >= 2 tokens already written in an answer loses 0.8 x 1.75^(n - 2) of its logit. It reads only the model's answers (the earlier ones and the one being written), so quoting the user costs nothing, and it changes only the 512 candidates of the TOP head. It adds nothing inside a code block, while thinking, or when tools are connected (below).
+
+Test: `node bench/repeats.mjs <out.jsonl> [setup ...]` runs 10 chats of 3 to 6 turns (the two user chats, this one and the one of Chat quality, and 8 more, 2 of them in Polish), 3 seeds each, with the page's system prompt, token block, sampling and cache reuse: 111 answers per setup, 81 of them after an earlier answer. `node bench/repeats.mjs score <file.jsonl> ...` counts the copies: answers equal to an earlier answer of their chat, and the share of an answer's 4-word runs found in earlier answers. The two judges of Chat quality scored four setups blind with its rubric, where an answer that repeats an earlier one gets answer 0. They gave the same three scores to 386 of 444 answers. The committed bench gave the same 111 answers for R0 and for DRYA as the experiment's script.
+
+| Setup | Exact copies (of 81) | 4-word runs copied | Answer | Fluency | Language | Tokens per answer |
+|---|---|---|---|---|---|---|
+| R0: no penalty, as before | 19 | 46 % | 0.86 | 1.64 | 0.77 | 43.6 |
+| P15: presence penalty 1.5 | 6 | 15 % | 1.03 | 1.57 | 0.82 | 44.0 |
+| DRY over the whole context | 0 | 7 % | 1.08 | 1.60 | 0.75 | 35.0 |
+| DRYA: DRY over the answers only, the page | 0 | 6 % | 1.09 | 1.63 | 0.78 | 36.3 |
+
+Not judged: presence penalty 0.5 and 1.0 (18 and 13 exact copies), repetition penalty 1.2 (no copies, but answers grew to 58 tokens and 8 of 111 stopped at the limit of 160) and temperature 0.9 without a penalty (20 copies).
+
+With DRYA, answers after the first turn went from 0.62 to 0.93; first answers stayed at 1.50. English questions went from 1.17 to 1.46 and Polish ones from 0.24 to 0.31: the penalty stops the copies, not the poor Polish.
+
+What it costs:
+
+- A repeat the user asks for. `bench/repeats.mjs` also runs 2 chats that ask for one, 3 seeds each; `score` leaves them out. Asked to show a function again "unchanged", R0 kept it in 3 of 3 seeds and DRYA in 0 of 3 (renamed, reformatted, or turned into broken TypeScript). So the page adds no penalty inside a code block (setup DRYC: 3 of 3). No answer of the 10 chats has a code block, so there DRYC gives the same answers as DRYA. Asked to say a list or an answer again, word for word, R0 copied 84 % of the earlier 4-word runs and the page 19 %: such a repeat comes back reworded.
+- Tool calls. `node bench/tools-repeats.mjs <out.jsonl>` runs 2 chats with three fake DeepWiki tools, 5 seeds each, 25 turns. Without the penalty, 25 of 25 turns called the right tool for the right repository. With DRYA, 21 did: in 4 turns the model wrote about the tool of the turn before, was held back from its name, and called `read_wiki_contents` instead of `read_wiki_structure`. 2 of its 26 calls were malformed (a repository with a leading space, a tool name with an extra "s"). With no penalty after the first `<function` token, 0 of 28 calls were malformed, but still only 21 turns were right. So the page adds no penalty when tools are connected.
+- Thinking: not measured, and the answer after thinking restates its draft, so no penalty there either.
+- Bytes: the penalty and its exceptions add 154 bytes with gzip. Shorter texts on the page, more names shortened by the minifiers, two terser options and three tags fewer in the head (`<meta name="color-scheme">`, which the stylesheet sets, `og:image:alt` and the JSON-LD `description`) paid for them: the page went from 14,564 to 14,356 bytes.
+
 ### Qwen3 0.6B, the first model, until 2026-12-06
 
 The engine ran Qwen3 0.6B before MiniCPM5. Its measurements (quality, speed in Node, Chrome and Firefox, load) are in the README of commit 16c133a.
@@ -108,4 +134,4 @@ Web performance techniques considered and left out:
 - A BYOB reader that streams the download straight into the wasm memory: `read(view)` rejects a view of shared memory, and the loader repacks every block through a staging buffer anyway.
 - A preconnect to Hugging Face: the model URL redirects to a CDN host, and one saved handshake is under 1 % of the 16.3 s first load.
 - A matmul kernel for 2 rows x 2 tokens per inner loop, which shares each weight, sign and activation load between two dot products: 14 to 19 % more multiply-adds per second on one core with the same bits (a scratch benchmark outside the repository, 2026-12-06), but it adds 2,435 bytes of wasm and makes the page 15,104 bytes with gzip, over the 14,599 of the first flight.
-- Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,720 bytes instead of 14,564, but only a host that serves precompressed files gets that size to the browser.
+- Brotli: GitHub Pages sends only gzip (curl, 2026-12-05). Brotli at quality 11 makes the page 12,537 bytes instead of 14,356, but only a host that serves precompressed files gets that size to the browser.
