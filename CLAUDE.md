@@ -1,22 +1,23 @@
 # llm.wasm
 
-Qwen3 0.6B chat in the browser: hand-written WebAssembly (`llm.wat`), JS engine, no framework. Public repository `NetBr3ak/llm.wasm`, served by GitHub Pages from the `gh-pages` branch. README has the design and the measured numbers (each with method and date).
+MiniCPM5 1B chat in the browser, with optional MCP tools: hand-written WebAssembly (`llm.wat`), JS engine, no framework. The engine also runs Qwen3 0.6B, the first model, which the tests still use. Public repository `NetBr3ak/llm.wasm`, served by GitHub Pages from the `gh-pages` branch. README has the design and the measured numbers (each with method and date).
 
 ## Commands
 
 ```sh
-npm test                                  # build, then node --test test/ (18 tests)
+npm test                                  # build, then node --test test/ (31 tests)
 npm start                                 # build, serve dist/index.html with COOP and COEP on 127.0.0.1:8080
 PLAIN=1 npm start                         # the same without the headers, like GitHub Pages: sw.js adds them
 npm run deploy                            # test, then push dist/ to gh-pages (https://netbr3ak.github.io/llm.wasm/)
-node bench/kld.mjs <base.kld> 4 [chunks]  # KLD against BF16, same numbers as llama-perplexity
+node bench/kld.mjs <base.kld> 4 [chunks]  # KLD against BF16 or F16, same numbers as llama-perplexity
+node bench/head.mjs --top 50             # worst rank of the exact top 50 in the approximate LM head (TOP in engine.js)
 ```
 
-The model test and the bench read `models/Qwen3-0.6B-Q8_0.gguf` (a link to the downloaded file, ignored by git; override: `LLM_WASM_MODEL`). The base file for the bench is `models/base.kld` (wikitext-2, 20 x 512, from BF16). A full KLD run took 3 min 13 s on the M2 with 4 threads; run one at a time on the 8 GB Mac.
+The tests and benches read `models/Qwen3-0.6B-Q8_0.gguf` (override: `LLM_WASM_MODEL`) and `models/MiniCPM5-1B-Q8_0.gguf` (override: `LLM_WASM_MINICPM5`); `models/` links to the downloaded files and is ignored by git. KLD base files: `models/base.kld` for Qwen3 (BF16) and `/Volumes/Projekty-Mac/Models/minicpm5-1b/base.kld` for MiniCPM5 (F16), both wikitext-2, 20 x 512. Run one heavy job at a time on the 8 GB Mac.
 
 ## Traps
 
-- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 14 KB with gzip (what GitHub Pages sends) and to no request but the model. `dist/` also gets `sw.js` (adds COOP and COEP on GitHub Pages), `og.png` (link preview) and `.nojekyll`.
+- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`, an empty `#engine` script that `build.mjs` fills with the bundled `worker.js`). `test/page.test.mjs` holds it to 14,599 bytes with gzip (what GitHub Pages sends) and to no request but the model. The owner's target is 12,500 bytes compressed (2026-12-05): with MiniCPM5 the page is over it with gzip; only a host that sends Brotli 11 gets close. `dist/` also gets `mcp.js` (the MCP client and Tools panel, imported on the first click on Tools), `sw.js` (adds COOP and COEP on GitHub Pages), `og.png` (link preview) and `.nojekyll`.
 - The engine bundle sits in a `text/plain` script: it must never contain `</script` or `<!--`. `build.mjs` refuses to write it then.
 
 - wabt 1.0.39 `validate()` rejects shared memory: `build.mjs` validates with `WebAssembly.compile` instead.
@@ -24,6 +25,9 @@ The model test and the bench read `models/Qwen3-0.6B-Q8_0.gguf` (a link to the d
 - The f16 conversion by shift and `0x1p112` is only valid for non-negative values (block scales). Do not reuse it for signed data.
 - K, q, V and the attention output go through `hadamard` around the int8 KV cache. Rotate both sides or neither, or the scores break. Without the rotation `test/model.test.mjs` fails (gap 2.03 against its 0.25 tie band).
 - On the M2, more than 4 threads is slower (efficiency cores). The page uses `hardwareConcurrency / 2`.
+- MiniCPM5 is GGUF arch `llama`: the converter permuted the q and k rows for NORM RoPE (adjacent pairs), and `unpairRope` in `engine.js` puts them back in halves at load, so one RoPE kernel serves both models. Its output head is untied (`output.weight`); Qwen3 ties it to the embeddings.
+- The approximate LM head passes TOP candidates to the exact one. MiniCPM5 ranks the exact top 50 as low as 268th (`bench/head.mjs --top 50`), so TOP is 512; lowering it drops real candidates from sampling.
+- The chat template lives in `chat.js`, the tools block of the system turn in `mcp.js`; `test/chat.test.mjs` compares both with the Jinja template (fixtures from jinja2). Typed text and tool results are encoded as plain text, so a typed `<|im_end|>` cannot forge a turn.
 - Any change to the kernels or the engine: rerun the full KLD and compare with the README table before committing.
 
 ## Rules
