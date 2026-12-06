@@ -2,7 +2,7 @@
 
 Chat with MiniCPM5 1B (OpenBMB) in a browser tab: https://llm-wasm.vercel.app/
 
-The app is one HTML file, `dist/index.html`: 30,677 bytes. Vercel sends it as 12,475 bytes: `build.mjs` writes `index.html.br` with Brotli at quality 11, and `vercel.json` serves it to every browser that accepts Brotli. A browser without Brotli gets 14,309 bytes of gzip (curl, 2026-12-06). Vercel's own Brotli sent 14,842 bytes for the same file, more than gzip -9 (14,282 bytes, node:zlib). Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
+The app is one HTML file, `dist/index.html`: 30,669 bytes as Vercel builds it. Vercel sends it as 12,457 bytes: `build.mjs` writes `index.html.br` with Brotli at quality 11, and `vercel.json` serves it to every browser that accepts Brotli. A browser without Brotli gets 14,291 bytes of gzip (curl, 2026-12-06). Vercel's own Brotli sent 14,839 bytes for the same file, more than gzip -9 (14,265 bytes, node:zlib). A build on a Mac is 8 bytes longer: its zlib packs the WebAssembly differently, and the minifier then picks other short names. Inside are the page, the engine thread and 4,674 bytes of hand-written WebAssembly. The model (OpenBMB's own `MiniCPM5-1B-Q8_0.gguf`, 1,153,529,216 bytes, pinned to one revision of the repository) downloads once from Hugging Face and stays in the browser's Cache API. Nothing you type leaves the page, unless you connect a tool server (see Tools).
 
 ```sh
 npm ci
