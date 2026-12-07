@@ -5,7 +5,7 @@ Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wll
 ## Commands
 
 ```sh
-npm test            # build, then node --test test/ (9 tests, no network, no model)
+npm test            # build, then node --test test/ (16 tests, no network, no model)
 npm start           # build, serve dist/ with COOP and COEP on 127.0.0.1:8080
 PLAIN=1 npm start   # the same without the headers: wllama runs on one thread
 ```

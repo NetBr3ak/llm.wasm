@@ -185,7 +185,7 @@ textarea:focus-visible { outline-offset: 0; }
 }
 </style>
 <script type="module">
-import { oldestKept, collect, neutral } from './history.js'
+import { oldestKept, collect, neutral, looping } from './history.js'
 import CHAT_TEMPLATE from './template.jinja'
 
 const $ = id => document.getElementById(id)
@@ -199,7 +199,7 @@ const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1
 const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
 const MMPROJ_BYTES = 668_227_264
-const CONTEXT = 16384, ANSWER = 4096, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
+const CONTEXT = 16384, ANSWER = 4096, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
 const SYSTEM = "Reply in the user's language."
 const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
 const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 4096 }
@@ -277,7 +277,7 @@ function startAnswer() {
   node.append(thought, body)
   log.append(node)
   scroll.scrollTop = scroll.scrollHeight
-  answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0 }
+  answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0, checked: 0, looped: false }
   render()
 }
 
@@ -358,9 +358,19 @@ async function stream(chunks) {
   let timings, finish
   try {
     for await (const chunk of chunks) {
+      if (answer.looped) continue
       const delta = chunk.choices[0]?.delta
       answer.reasoning += delta?.reasoning_content ?? ''
       answer.text += delta?.content ?? ''
+      if (performance.now() - answer.checked > LOOP_CHECK_MS) {
+        answer.checked = performance.now()
+        const end = looping(answer.text)
+        if (end) {
+          answer.text = answer.text.slice(0, end)
+          answer.looped = true
+          controller.abort()
+        }
+      }
       collect(answer.calls, delta?.tool_calls)
       finish = chunk.choices[0]?.finish_reason ?? finish
       timings = chunk.timings ?? timings
@@ -418,7 +428,8 @@ async function ask() {
     await add(message)
     if (message.tool_calls) return await useTools(calls)
     setBusy(false)
-    status.textContent = halted ? 'Stopped.' : `${calls.length ? `Stopped after ${ROUNDS} tool rounds. ` : ''}${summary(timings, finish)}`
+    if (answer.looped) status.textContent = `Stopped: the answer started repeating itself.${timings ? ` ${summary(timings, finish)}` : ''}`
+    else status.textContent = halted ? 'Stopped.' : `${calls.length ? `Stopped after ${ROUNDS} tool rounds. ` : ''}${summary(timings, finish)}`
   } catch (error) {
     failed(error)
   }
