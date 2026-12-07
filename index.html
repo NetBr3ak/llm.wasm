@@ -199,7 +199,7 @@ const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1
 const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
 const MMPROJ_BYTES = 668_227_264
-const CONTEXT = 16384, ANSWER = 4096, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
+const CONTEXT = 16384, ANSWER = 1536, THINKING_ANSWER = 4096, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
 const SYSTEM = "Reply in the user's language."
 const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
 const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 4096 }
@@ -384,7 +384,7 @@ async function stream(chunks) {
 }
 
 function summary({ predicted_n, predicted_per_second, prompt_n, prompt_per_second, cache_n }, finish) {
-  const cut = finish === 'length' ? `Cut at ${ANSWER} tokens. ` : ''
+  const cut = finish === 'length' ? `Cut at ${predicted_n} tokens. ` : ''
   return `${cut}${count(predicted_n)} at ${rate(predicted_per_second)}, read ${count(prompt_n)} at ${rate(prompt_per_second)}. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
 }
 
@@ -402,7 +402,8 @@ async function useTools(calls) {
 async function ask() {
   try {
     const tools = mcp?.tools().length ? neutral(mcp.functions()) : undefined
-    const room = CONTEXT - ANSWER - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
+    const limit = think.checked ? THINKING_ANSWER : ANSWER
+    const room = CONTEXT - limit - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0 && turns.at(-1).messages.length > 1) return full()
     if (kept < 0) return refuse(`Too long: ${turns.at(-1).tokens} tokens, the limit is ${room}.`)
@@ -413,7 +414,7 @@ async function ask() {
       tools,
       stream: true,
       abortSignal: controller.signal,
-      max_tokens: ANSWER,
+      max_tokens: limit,
       return_progress: true,
       timings_per_token: true,
       chat_template_kwargs: { enable_thinking: think.checked },
