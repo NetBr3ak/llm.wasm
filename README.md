@@ -43,7 +43,7 @@ The image decoder in llama.cpp (stb_image) does not read WebP or AVIF, so the pa
 
 Tools connects the model to MCP servers over Streamable HTTP. Type a server's address and press Connect: the page sends `initialize`, lists the tools and passes them to wllama as OpenAI function tools (name, description, and the MCP `inputSchema` as parameters). When the model calls a tool, the page runs the call on the server, shows a "Used ..." note with the tool's name, its arguments (cut at 120 characters) and the result, and sends the result back as a `tool` message, at most 5 rounds for one question. A result longer than 4,000 characters is cut. A server whose tool list is longer than 8,000 characters as JSON, or longer than 20 pages, is refused. Closing the panel stops a connection that is still running. When a server answers 404 to a request that carries a session id, the session has expired: the page starts a new session once and sends the request again.
 
-Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-07 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `read_wiki_structure` and answered from its result, in headless Chromium. The client and the panel are `dist/mcp.js` (2,503 bytes with gzip). The page imports it only on the first click on Tools.
+Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-07 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `ask_wiki_question` and answered from its result, in headless Chromium. The client and the panel are `dist/mcp.js` (2,503 bytes with gzip). The page imports it only on the first click on Tools.
 
 What a tool returns goes into the model's context as text. llama.cpp reads the whole prompt with special tokens turned on, so text that contains `<|im_start|>` or `<|im_end|>` could open or close a turn. The page puts a word joiner (U+2060) after the `<` of every `<|` in a message you type, in tool results and in the tool names, descriptions and schemas from a server (`neutral` in `history.js`). Tags that are plain text to the tokenizer, such as `<think>` and `<tool_call>`, are not changed, and a server can still write instructions into a result. Connect servers you trust.
 
@@ -91,12 +91,12 @@ Method: `dist/` of this commit at `http://127.0.0.1:4320` with COOP and COEP (se
 |---|---|
 | Load from OPFS, with the vision part | "Ready in 7.2 s." |
 | "Opowiedz krótko o historii Krakowa." | First text after 1.2 s. Read 36 tokens at 53.3 tokens/s, wrote 670 at 14.8 tokens/s (the live speed started at 20.8 and fell). |
-| Turn 2: "A co z Wawelem? Krótko." | Read 697 tokens at 83.3 tokens/s: the cache matched only the first 32, because the first answer did not tokenize back to the same tokens. Wrote 480. |
-| Turn 3: "Podsumuj to jednym zdaniem." | Read 504 tokens at 80.0 tokens/s, from the checkpoint at token 725, for the same reason. |
+| Turn 2: "A co z Wawelem? Krótko." | Read 697 tokens at 83.3 tokens/s: the cache matched only the first 32 (context minus tokens read and written). Wrote 480. The cause is most likely that the first answer did not tokenize back to the same tokens; that cause was measured in a separate run (see How it works). |
+| Turn 3: "Podsumuj to jednym zdaniem." | Read 504 tokens at 80.0 tokens/s, from the checkpoint at token 725, most likely for the same reason. |
 | Think first: "Ile to jest 17 razy 23? Odpowiedz krótko." | Read 32 tokens: the cache matched the rest of the chat. Wrote 259 tokens with the reasoning at 14.0 tokens/s. Answer: 391, which is right. |
 | Escape with the Tools panel open, during a long story | The first Escape closed the panel and the answer went on; the second stopped it, and the page was idle 0.4 s later. |
 | New chat | Empty log, the intro back. |
-| Image (1,024 x 1,024 photo) | 15.3 s from Send to the end of the answer, with the reload that adds the vision part. Read 513 tokens at 34.8 tokens/s. |
+| Image (1,024 x 1,024 photo) | 15.3 s from Send to the end of the answer, the vision part already loaded. Read 513 tokens at 34.8 tokens/s. |
 | Two follow-ups on the image | Read 27 and 26 tokens: the image is not read again. |
 | DeepWiki, asked about facebook/react | Connected with 3 tools. The model called `ask_wiki_question`, and the note showed the call's arguments. The last round read 311 tokens at 96.0 tokens/s. |
 
@@ -111,13 +111,13 @@ The prompt cache before and after `template.jinja`: two scripted visits on the s
 | First follow-up on an image | 521, 48, 1.62 s | 552, 27, 0.63 s |
 | Second follow-up on an image | 565, 52, 1.75 s | 613, 26, 0.62 s |
 
-Turn 2 missed in both visits, because the first answer (426 and 332 tokens) did not tokenize back to the same tokens.
+Turn 2 missed in both visits, most likely because the first answer (426 and 332 tokens) did not tokenize back to the same tokens.
 
 Image tokens, in a separate run with a 1,024 x 1,024 photo (load average 6 to 11, so slower than above): with `image_max_tokens` 512 the prompt was 525 tokens and took 16.5 s to read. With 1,024 it was 1,065 tokens and took 38.3 s, and the answer was one word. The page uses 512.
 
 ### Answers in Polish, 2026-12-07
 
-Qwen3.5-2B writes weak Polish, and the sampling setting changes how weak. Test on 2026-12-07: llama.cpp `llama-server` (build of 2026-12-06) on a laptop processor under Linux, 16 Polish questions, the page's system message, thinking off, 200 tokens per answer, two seeds per setting (one for greedy), 448 answers in total over four files. Metric: made-up words per 100 words. A made-up word is an all-lowercase word of 3 or more letters that `hunspell` with the pl_PL dictionary rejects. The 95% intervals come from a bootstrap over answers. Results on Q4_0, the page's file:
+Qwen3.5-2B writes weak Polish, and the sampling setting changes how weak. Test on 2026-12-07: llama.cpp `llama-server` (build of 2026-12-06) on a laptop processor under Linux, 16 Polish questions, the page's system message, thinking off, 200 tokens per answer, two seeds per setting (one for greedy), 448 answers in total over four files. Metric: made-up words per 100 words. A made-up word is an all-lowercase word of 3 or more letters that `hunspell` with the pl_PL dictionary rejects. Words with non-Latin letters count as made-up, and the cut last word of an answer that hit the token limit is dropped. By one reading, about 4% of the flagged words were real words. The 95% intervals come from a bootstrap over answers. Results on Q4_0, the page's file:
 
 | Setting | Made-up words per 100 words (95% interval) | Answers with at least one |
 |---|---|---|
@@ -125,7 +125,7 @@ Qwen3.5-2B writes weak Polish, and the sampling setting changes how weak. Test o
 | The page: 0.6, 0.95, 20, 0, 0 | 1.02 (0.53 to 1.56) | 13 of 32 |
 | Greedy (`temperature` 0) | 0.67 (0.22 to 1.29) | 6 of 16 |
 
-The page's setting has about a third of the made-up words of the card's text values. Greedy scored lowest, but the page does not use it: the model card warns that greedy decoding can repeat endlessly. The metric does not catch wrong facts, or wrong word endings that are still real words. An earlier read-through (one reader, Claude Opus 5.5, not blind, 12 answers) found wrong facts about Kraków in most answers at every setting.
+The page's setting has about a third of the made-up words of the card's text values. Greedy scored lowest, but the page does not use it: the model card warns that greedy decoding can repeat endlessly. The metric does not catch wrong facts, or wrong word endings that are still real words. An earlier read-through (one reader, not blind, 12 answers) found wrong facts about Kraków in most answers at every setting.
 
 ## Not used, and why
 
