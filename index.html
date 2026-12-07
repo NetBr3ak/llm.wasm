@@ -186,6 +186,7 @@ textarea:focus-visible { outline-offset: 0; }
 </style>
 <script type="module">
 import { oldestKept, collect, neutral } from './history.js'
+import CHAT_TEMPLATE from './template.jinja'
 
 const $ = id => document.getElementById(id)
 const [scroll, log, intro, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
@@ -511,7 +512,7 @@ async function room() {
 async function loadModel(mmprojUrl) {
   engine.default = engine.wasm ??= await verified(engineFile())
   return await wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }, {
-    n_ctx: CONTEXT, n_parallel: 1, kv_unified: false, image_max_tokens: IMAGE_TOKENS, log_level: LogLevel.WARN, progressCallback: downloaded,
+    n_ctx: CONTEXT, n_parallel: 1, kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded,
   })
 }
 

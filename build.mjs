@@ -6,7 +6,7 @@ const page = readFileSync('index.html', 'utf8')
 const css = (await transform(page.match(/<style>([\s\S]*?)<\/style>/)[1], { loader: 'css', minify: true })).code.trim()
 const [js] = (await build({
   stdin: { contents: page.match(/<script type="module">([\s\S]*?)<\/script>/)[1], resolveDir: '.', loader: 'js' },
-  bundle: true, format: 'esm', minify: true, write: false, external: ['./mcp.js'],
+  bundle: true, format: 'esm', minify: true, write: false, external: ['./mcp.js'], loader: { '.jinja': 'text' },
 })).outputFiles
 const mcp = (await transform(readFileSync('mcp.js', 'utf8'), { loader: 'js', format: 'esm', minify: true })).code
 const html = page.replace(/>\s+</g, '><')
