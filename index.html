@@ -100,6 +100,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
   border: 1px solid light-dark(oklch(0.72 0.13 30), oklch(0.52 0.13 30));
   border-radius: 8px;
   background: light-dark(oklch(0.95 0.03 30), oklch(0.27 0.05 30));
+  overflow-wrap: anywhere;
 }
 
 #log { display: flex; flex-direction: column; gap: 1.75rem; }
@@ -210,7 +211,7 @@ const FEATURES = {
   SIMD: [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11],
 }
 
-let wllama, LogLevel, mcp, answer, controller, attachedImage, busy = false, halted = false, rounds = 0
+let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, busy = false, halted = false, rounds = 0
 let turns = []
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
@@ -268,6 +269,7 @@ function startAnswer() {
   thought.append(el('summary', 'Thinking'), el('div'))
   node.append(thought, body)
   log.append(node)
+  scroll.scrollTop = scroll.scrollHeight
   answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0 }
   render()
 }
@@ -306,7 +308,14 @@ function setAttached(image) {
 }
 
 async function attachImage(file) {
-  if (attach.disabled || !file?.type.startsWith('image/')) return
+  if (!file?.type.startsWith('image/')) {
+    status.textContent = 'Only images can be attached.'
+    return
+  }
+  if (!wllama) {
+    status.textContent = 'The engine is not ready.'
+    return
+  }
   try {
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height))
@@ -378,6 +387,7 @@ async function ask() {
     const tools = mcp?.tools().length ? mcp.functions() : undefined
     const room = CONTEXT - ANSWER - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
+    if (kept < 0 && turns.at(-1).messages.length > 1) return full()
     if (kept < 0) return refuse(`Too long: ${turns.at(-1).tokens} tokens, the limit is ${room}.`)
     turns.splice(0, kept)
     startAnswer()
@@ -397,7 +407,7 @@ async function ask() {
     cancelAnimationFrame(answer.frame)
     answer.writing = false
     render()
-    const calls = halted ? [] : answer.calls, message = { role: 'assistant', content: answer.text }
+    const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: answer.text }
     if (calls.length && rounds < ROUNDS) message.tool_calls = calls
     await add(message)
     if (message.tool_calls) return await useTools(calls)
@@ -408,16 +418,33 @@ async function ask() {
   }
 }
 
+function full() {
+  setBusy(false)
+  status.textContent = 'Stopped: the tool results fill the context.'
+}
+
 function failed(error) {
-  refuse(error.name === 'AbortError' ? 'Stopped.' : `The model stopped: ${firstLine(error)}.`)
+  if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? 'Stopped.' : `The model stopped: ${firstLine(error)}.`)
+  cancelAnimationFrame(answer?.frame)
+  setBusy(false)
+  input.disabled = send.disabled = attach.disabled = true
+  status.textContent = ''
+  scroll.append(alert)
+  fail('The model crashed.', `${firstLine(error)}. Reload the page.`)
 }
 
 async function see() {
   progress.hidden = false
   status.textContent = 'Downloading the image reader'
   await wllama.cacheManager.download(MMPROJ, { progressCallback: downloaded, signal: controller.signal })
+  controller.signal.throwIfAborted()
+  status.textContent = 'Loading the model with the image reader. Stop works again after this.'
   await wllama.exit()
-  await loadModel(MMPROJ)
+  await loadModel(MMPROJ).catch(async error => {
+    await loadModel()
+    throw error
+  })
+  controller.signal.throwIfAborted()
   progress.hidden = true
   status.textContent = 'Reading your message'
 }
@@ -462,7 +489,8 @@ function downloaded({ loaded, total }) {
     return
   }
   progress.value = loaded / total
-  status.textContent = loaded < total ? `${megabytes(loaded)} of ${megabytes(total)}` : 'Loading the model'
+  if (loaded < total) status.textContent = `${megabytes(loaded)} of ${megabytes(total)}`
+  else if (!busy) status.textContent = 'Loading the model'
 }
 
 async function room() {
@@ -477,35 +505,44 @@ const loadModel = mmprojUrl => wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }
 
 async function start(mmprojUrl) {
   load.disabled = true
+  alert.hidden = true
   progress.hidden = false
   status.textContent = 'Loading the model'
   const started = performance.now()
   try {
     await loadModel(mmprojUrl)
   } catch (error) {
-    return fail('The model did not load.', firstLine(error))
+    fail('The model did not load.', firstLine(error))
+    load.textContent = 'Try again'
+    load.disabled = false
+    return
   }
   progress.hidden = load.hidden = true
   remove.hidden = input.disabled = send.disabled = attach.disabled = false
   input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
-  status.textContent = `Ready in ${seconds(performance.now() - started)}.${wllama.isSupportWebGPU() ? '' : ` No WebGPU: the processor runs the model on ${threads}, so answers come slowly.`}`
+  status.textContent = `Ready in ${seconds(performance.now() - started)}.${gpu ? '' : ` No usable GPU: the processor runs the model on ${threads}, so answers come slowly.`}`
 }
 
 async function boot() {
-  let cached
+  let module, cached
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}.`)
   try {
-    const module = await import(WLLAMA)
+    module = await import(WLLAMA)
     LogLevel = module.LogLevel
-    wllama = new module.Wllama({ default: WASM }, { logger: module.LoggerWithoutDebug })
-    if (!wllama.isSupportWebGPU()) note.textContent = 'This browser has no WebGPU: the model will run on the processor, slowly.'
-    load.disabled = false
-    cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
   } catch (error) {
     return fail('The engine did not load.', firstLine(error))
   }
+  try {
+    wllama = new module.Wllama({ default: WASM }, { logger: module.LoggerWithoutDebug })
+    cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
+  } catch (error) {
+    return fail('This browser gives the page no storage, for example in a private window.', firstLine(error))
+  }
+  gpu = (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
+  if (!gpu) note.textContent = 'This browser gives the page no usable GPU: the model will run on the processor, slowly.'
+  load.disabled = false
   if (!cached) return
   remove.hidden = false
   start(cached.mmprojUrl)
@@ -517,7 +554,7 @@ input.addEventListener('keydown', e => {
   e.preventDefault()
   if (!busy) submit()
 })
-addEventListener('keydown', e => { if (e.key === 'Escape' && busy) stop() })
+addEventListener('keydown', e => { if (e.key === 'Escape' && busy && !document.querySelector('#mcp:popover-open')) stop() })
 input.addEventListener('paste', e => {
   const file = [...e.clipboardData.files].find(file => file.type.startsWith('image/'))
   if (!file) return
