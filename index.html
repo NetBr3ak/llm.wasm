@@ -184,16 +184,16 @@ textarea:focus-visible { outline-offset: 0; }
   #intro { margin-top: 2vh; }
 }
 </style>
-<script type="importmap">{"integrity":{"https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js":"sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG"}}</script>
 <script type="module">
-import { oldestKept, collect } from './history.js'
+import { oldestKept, collect, neutral } from './history.js'
 
 const $ = id => document.getElementById(id)
 const [scroll, log, intro, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
   ['scroll', 'log', 'intro', 'input', 'send', 'status', 'think', 'clear', 'load', 'note', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach'].map($)
 
-const WLLAMA = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js'
-const WASM = 'https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm'
+const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js', 'sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG']
+const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm', 'sha384-gpCspoTTrMUTBk13S8xGvYKGsT0Ek7p7BoPVJsDuCzwU2fW8vWsUVgogpcpCWtv7']
+const COMPAT = ['https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm', 'sha384-o4wKmVISsGF2RNOLTYWDwSnOxomkBzwDRgD8YtMJzMlwB8TCmgt3ic8EW2PTn0It']
 const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_0.gguf'
 const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
@@ -210,6 +210,8 @@ const FEATURES = {
   'exception handling': [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 64, 25, 11, 11],
   SIMD: [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11],
 }
+const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
+const engine = {}
 
 let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, busy = false, halted = false, rounds = 0
 let turns = []
@@ -222,6 +224,13 @@ const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`
 const firstLine = error => String(error?.message ?? error).split('\n')[0]
 const size = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
+const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
+
+function engineFile() {
+  const relaxed = WebAssembly.validate(new Uint8Array(RELAXED_SIMD))
+  const compat = /Firefox\/[0-9.]+(?:\s|$)/.test(navigator.userAgent) ? !relaxed : !WebAssembly.Suspending || !relaxed
+  return compat ? COMPAT : WASM
+}
 
 function fail(title, text) {
   alert.replaceChildren(el('strong', `${title} `), text)
@@ -376,7 +385,7 @@ async function useTools(calls) {
   status.textContent = `Calling ${calls.map(call => call.function.name).join(', ')}`
   const { results, note } = await mcp.use(calls, controller.signal)
   log.append(note)
-  for (const [i, call] of calls.entries()) await add({ role: 'tool', tool_call_id: call.id, content: results[i] })
+  for (const [i, call] of calls.entries()) await add({ role: 'tool', tool_call_id: call.id, content: neutral(results[i]) })
   if (!halted) return ask()
   setBusy(false)
   status.textContent = 'Stopped.'
@@ -384,7 +393,7 @@ async function useTools(calls) {
 
 async function ask() {
   try {
-    const tools = mcp?.tools().length ? mcp.functions() : undefined
+    const tools = mcp?.tools().length ? neutral(mcp.functions()) : undefined
     const room = CONTEXT - ANSWER - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0 && turns.at(-1).messages.length > 1) return full()
@@ -407,8 +416,8 @@ async function ask() {
     cancelAnimationFrame(answer.frame)
     answer.writing = false
     render()
-    const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: answer.text }
-    if (calls.length && rounds < ROUNDS) message.tool_calls = calls
+    const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
+    if (calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
     await add(message)
     if (message.tool_calls) return await useTools(calls)
     setBusy(false)
@@ -456,7 +465,7 @@ async function begin(text, image) {
       if (free < MMPROJ_BYTES) return refuse(`Not enough storage: images need ${megabytes(MMPROJ_BYTES)}, this browser leaves the page ${megabytes(free)}.`)
       await see()
     }
-    await add(image ? { role: 'user', content: [{ type: 'image', data: await image.arrayBuffer() }, { type: 'text', text }] } : { role: 'user', content: text })
+    await add(image ? { role: 'user', content: [{ type: 'image', data: await image.arrayBuffer() }, { type: 'text', text: neutral(text) }] } : { role: 'user', content: neutral(text) })
   } catch (error) {
     return failed(error)
   }
@@ -499,9 +508,12 @@ async function room() {
   return quota - usage
 }
 
-const loadModel = mmprojUrl => wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }, {
-  n_ctx: CONTEXT, n_parallel: 1, kv_unified: false, image_max_tokens: IMAGE_TOKENS, log_level: LogLevel.WARN, progressCallback: downloaded,
-})
+async function loadModel(mmprojUrl) {
+  engine.default = engine.wasm ??= await verified(engineFile())
+  return await wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }, {
+    n_ctx: CONTEXT, n_parallel: 1, kv_unified: false, image_max_tokens: IMAGE_TOKENS, log_level: LogLevel.WARN, progressCallback: downloaded,
+  })
+}
 
 async function start(mmprojUrl) {
   load.disabled = true
@@ -529,13 +541,14 @@ async function boot() {
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}.`)
   try {
-    module = await import(WLLAMA)
+    module = await import(await verified(WLLAMA))
     LogLevel = module.LogLevel
   } catch (error) {
     return fail('The engine did not load.', firstLine(error))
   }
   try {
-    wllama = new module.Wllama({ default: WASM }, { logger: module.LoggerWithoutDebug })
+    wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
+    wllama.setCompat(engine)
     cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
   } catch (error) {
     return fail('This browser gives the page no storage, for example in a private window.', firstLine(error))

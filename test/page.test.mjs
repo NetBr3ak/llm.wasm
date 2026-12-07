@@ -16,5 +16,5 @@ test('the page loads nothing but wllama and the model', () => {
   assert.deepEqual(html.match(/<link [^>]*>/g).filter(link => !/href="data:|rel="canonical"/.test(link)), [])
   const urls = new Set(html.match(/https?:\/\/[^\s'"`)]+/g))
   const site = 'https://llm-wasm.vercel.app/'
-  assert.deepEqual([...urls].sort(), [`${WLLAMA}index.min.js`, `${WLLAMA}wasm/wllama.wasm`, `${QWEN}Qwen3.5-2B-Q4_0.gguf`, `${QWEN}mmproj-F16.gguf`, site, `${site}og.png`, 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
+  assert.deepEqual([...urls].sort(), [`${WLLAMA}index.min.js`, `${WLLAMA}wasm/wllama.wasm`, 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm', `${QWEN}Qwen3.5-2B-Q4_0.gguf`, `${QWEN}mmproj-F16.gguf`, site, `${site}og.png`, 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
 })

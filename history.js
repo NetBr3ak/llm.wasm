@@ -13,3 +13,5 @@ export function collect(calls, deltas = []) {
   }
   return calls
 }
+
+export const neutral = value => JSON.parse(JSON.stringify(value).replaceAll('<|', '<\u2060|'))
