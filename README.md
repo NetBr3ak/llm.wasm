@@ -58,15 +58,7 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 | `vercel.json` | The two headers and the routes that send the Brotli copies. |
 
 - Load settings: `n_ctx` 16384, `n_parallel` 1, `kv_unified` false. Flash attention, batch sizes and cache types stay at wllama's defaults. One chat needs one slot. With wllama's defaults (4 slots, one shared cache) llama.cpp warns that flash attention falls back to the processor; with one slot the warning is gone. The key-value cache in f16 takes 12 KiB per token on the 6 attention layers of this hybrid model, so 192 MiB at 16,384 tokens (from the GGUF metadata).
-- Sampling follows the model card, per request, with the OpenAI field names that llama-server reads. All four modes use `top_k` 20 and `min_p` 0:
-
-  | Mode | temperature | top_p | presence_penalty |
-  |---|---|---|---|
-  | Text | 1.0 | 1.0 | 2.0 |
-  | Text with an image in the chat | 0.7 | 0.8 | 1.5 |
-  | Think first, text | 1.0 | 0.95 | 1.5 |
-  | Think first, with an image | 0.6 | 0.95 | 0 |
-
+- Sampling is one setting for text, images and Think first, sent per request with the OpenAI field names that llama-server reads: `temperature` 0.6, `top_p` 0.95, `top_k` 20, `min_p` 0, `presence_penalty` 0. The reason is measured, see "Answers in Polish" below.
 - Think first sends `chat_template_kwargs: { enable_thinking: true }`. The reasoning streams into a block above the answer, which folds when the answer starts. Only the answer goes into the history.
 - Stop (the button or Escape) aborts the request through an `AbortController`. wllama checks the signal between steps, so the model stops after at most one more token or one prompt batch.
 - llama.cpp keeps the prompt cache between turns, and the page sends earlier messages byte for byte the same each time. A new turn still reads the previous answer again: the chat template ends the prompt with an empty `<think>` block, but writes earlier answers without it, so the cache stops matching where the last answer starts.
@@ -110,7 +102,15 @@ Image tokens, in a separate run with a 1,024 x 1,024 photo (load average 6 to 11
 
 ### Answers in Polish, 2026-12-07
 
-Qwen3.5-2B writes weak Polish. Test: 2 Polish questions (the history of Kraków, how photosynthesis works), 3 seeds, 160 tokens, four sampling settings, judged by one reader (Claude Opus 5.5), not blind. With temperature 1.0 and top_p 1.0 (the card's text values), all 12 answers had made-up words ("Fotosymteza", "Wyjaśnajmy"), with presence penalty 2.0 and with 0. With temperature 0.7 and top_p 0.8, 5 of 12 had them. Facts about Kraków were wrong in most answers at every setting.
+Qwen3.5-2B writes weak Polish, and the sampling setting changes how weak. Test on 2026-12-07: llama.cpp `llama-server` (build of 2026-12-06) on a laptop processor under Linux, 16 Polish questions, the page's system message, thinking off, 200 tokens per answer, two seeds per setting (one for greedy), 448 answers in total over four files. Metric: made-up words per 100 words. A made-up word is an all-lowercase word of 3 or more letters that `hunspell` with the pl_PL dictionary rejects. The 95% intervals come from a bootstrap over answers. Results on Q4_0, the page's file:
+
+| Setting | Made-up words per 100 words (95% interval) | Answers with at least one |
+|---|---|---|
+| Card text values: `temperature` 1.0, `top_p` 1.0, `top_k` 20, `min_p` 0, `presence_penalty` 2.0 | 2.84 (1.98 to 3.89) | 24 of 32 |
+| The page: 0.6, 0.95, 20, 0, 0 | 1.02 (0.53 to 1.56) | 13 of 32 |
+| Greedy (`temperature` 0) | 0.67 (0.22 to 1.29) | 6 of 16 |
+
+The page's setting has about a third of the made-up words of the card's text values. Greedy scored lowest, but the page does not use it: the model card warns that greedy decoding can repeat endlessly. The metric does not catch wrong facts, or wrong word endings that are still real words. An earlier read-through (one reader, Claude Opus 5.5, not blind, 12 answers) found wrong facts about Kraków in most answers at every setting.
 
 ## Not used, and why
 

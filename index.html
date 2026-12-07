@@ -201,12 +201,7 @@ const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be
 const MMPROJ_BYTES = 668_227_264
 const CONTEXT = 16384, ANSWER = 4096, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
 const SYSTEM = "Reply in the user's language."
-const SAMPLING = {
-  text: { temperature: 1, top_p: 1, presence_penalty: 2 },
-  image: { temperature: 0.7, top_p: 0.8, presence_penalty: 1.5 },
-  'think text': { temperature: 1, top_p: 0.95, presence_penalty: 1.5 },
-  'think image': { temperature: 0.6, top_p: 0.95, presence_penalty: 0 },
-}
+const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
 const FEATURES = {
   'exception handling': [0, 97, 115, 109, 1, 0, 0, 0, 1, 4, 1, 96, 0, 0, 3, 2, 1, 0, 10, 8, 1, 6, 0, 6, 64, 25, 11, 11],
   SIMD: [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11],
@@ -410,9 +405,7 @@ async function ask() {
       return_progress: true,
       timings_per_token: true,
       chat_template_kwargs: { enable_thinking: think.checked },
-      top_k: 20,
-      min_p: 0,
-      ...SAMPLING[`${think.checked ? 'think ' : ''}${turns.some(turn => turn.image) ? 'image' : 'text'}`],
+      ...SAMPLING,
     }))
     cancelAnimationFrame(answer.frame)
     answer.writing = false
