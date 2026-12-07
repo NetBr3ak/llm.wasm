@@ -3,6 +3,8 @@ export const servers = []
 export const tools = () => servers.flatMap(server => server.tools)
 const RESULT_CHARS = 4000
 const TOOLS_CHARS = 8000
+const PAGES = 20
+const ARGUMENT_CHARS = 120
 let lastId = 0
 
 async function rpc(server, method, params, signal) {
@@ -16,7 +18,7 @@ async function rpc(server, method, params, signal) {
     body: JSON.stringify({ jsonrpc: '2.0', id, method, params }),
     signal,
   })
-  if (!response.ok) throw new Error(`${method}: HTTP ${response.status}`)
+  if (!response.ok) throw Object.assign(new Error(`${method}: HTTP ${response.status}`), { status: response.status })
   server.session ??= response.headers.get('Mcp-Session-Id') ?? undefined
   if (id === undefined) return
   const reply = response.headers.get('Content-Type')?.startsWith('text/event-stream')
@@ -41,16 +43,34 @@ async function fromEvents(body, id) {
   throw new Error('the server closed the stream without an answer')
 }
 
-export async function connect(url) {
-  const server = { url, tools: [] }
-  const init = await rpc(server, 'initialize', { protocolVersion: VERSION, capabilities: {}, clientInfo: { name: 'llm.wasm', version: '1' } })
+async function initialize(server, signal) {
+  const init = await rpc(server, 'initialize', { protocolVersion: VERSION, capabilities: {}, clientInfo: { name: 'llm.wasm', version: '1' } }, signal)
   server.version = init.protocolVersion
-  server.name = init.serverInfo?.name ?? new URL(url).host
-  await rpc(server, 'notifications/initialized')
-  for (let cursor; ;) {
-    const page = await rpc(server, 'tools/list', cursor === undefined ? {} : { cursor })
+  server.name ??= init.serverInfo?.name ?? new URL(server.url).host
+  await rpc(server, 'notifications/initialized', undefined, signal)
+}
+
+async function request(server, method, params, signal) {
+  try {
+    return await rpc(server, method, params, signal)
+  } catch (error) {
+    if (error.status !== 404 || !server.session) throw error
+    server.session = undefined
+    await initialize(server, signal)
+    return await rpc(server, method, params, signal)
+  }
+}
+
+export async function connect(url, signal) {
+  const server = { url, tools: [] }
+  await initialize(server, signal)
+  for (let cursor, pages = 1; ; pages++) {
+    const page = await rpc(server, 'tools/list', cursor === undefined ? {} : { cursor }, signal)
     server.tools.push(...page.tools)
+    const size = JSON.stringify(functions(server.tools)).length
+    if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
     if (!(cursor = page.nextCursor)) return server
+    if (pages === PAGES) throw new Error(`it lists more than ${PAGES} pages of tools`)
   }
 }
 
@@ -59,7 +79,7 @@ export const functions = (list = tools()) => list.map(tool => ({ type: 'function
 async function run({ function: { name, arguments: json } }, signal) {
   const server = servers.find(s => s.tools.some(t => t.name === name))
   if (!server) return `There is no tool named ${name}.`
-  const result = await rpc(server, 'tools/call', { name, arguments: JSON.parse(json || '{}') }, signal)
+  const result = await request(server, 'tools/call', { name, arguments: JSON.parse(json || '{}') }, signal)
   const text = result.content?.map(c => c.type === 'text' ? c.text : `[${c.type}]`).join('\n') ?? JSON.stringify(result.structuredContent)
   return `${result.isError ? 'Error: ' : ''}${text.slice(0, RESULT_CHARS)}`
 }
@@ -81,7 +101,7 @@ export async function use(calls, signal) {
   const results = await Promise.all(calls.map(call => run(call, signal).catch(error => `Error: ${error.message}`)))
   const note = document.createElement('details'), summary = document.createElement('summary')
   note.className = 'tool'
-  summary.textContent = `Used ${calls.map(call => call.function.name).join(', ')}`
+  summary.textContent = `Used ${calls.map(({ function: { name, arguments: json } }) => `${name} ${json.length > ARGUMENT_CHARS ? `${json.slice(0, ARGUMENT_CHARS)}…` : json}`).join(', ')}`
   note.append(summary, ...results.map(result => Object.assign(document.createElement('pre'), { textContent: result, tabIndex: 0 })))
   return { results, note }
 }
@@ -94,6 +114,8 @@ export function panel(button) {
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
   form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
+  let connecting
+  form.ontoggle = e => { if (e.newState === 'closed') connecting?.abort() }
   const show = () => list.replaceChildren(...servers.map(server => {
     const item = document.createElement('li'), remove = document.createElement('button')
     item.textContent = `${server.name}: ${server.tools.map(t => t.name).join(', ')} `
@@ -106,8 +128,9 @@ export function panel(button) {
   form.onsubmit = async e => {
     e.preventDefault()
     note.textContent = 'Connecting'
+    connecting = new AbortController()
     try {
-      const server = await connect(field.value.trim())
+      const server = await connect(field.value.trim(), connecting.signal)
       const size = JSON.stringify(functions([...servers, server].flatMap(s => s.tools))).length
       if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
       servers.push(server)
