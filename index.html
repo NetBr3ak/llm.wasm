@@ -221,10 +221,11 @@ const firstLine = error => String(error?.message ?? error).split('\n')[0]
 const size = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
 const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
+const firefox = /Firefox\/[0-9.]+(?:\s|$)/.test(navigator.userAgent)
 
 function engineFile() {
   const relaxed = WebAssembly.validate(new Uint8Array(RELAXED_SIMD))
-  const compat = /Firefox\/[0-9.]+(?:\s|$)/.test(navigator.userAgent) ? !relaxed : !WebAssembly.Suspending || !relaxed
+  const compat = firefox ? !relaxed : !WebAssembly.Suspending || !relaxed
   return compat ? COMPAT : WASM
 }
 
@@ -336,7 +337,7 @@ function refuse(text) {
   cancelAnimationFrame(answer?.frame)
   const turn = turns.pop()
   input.value = turn.text
-  setAttached(turn.image)
+  setAttached(turn.image ?? attachedImage)
   progress.hidden = true
   const range = new Range()
   range.setStartBefore([...log.querySelectorAll('.question')].at(-1))
@@ -445,7 +446,7 @@ async function see() {
   await wllama.exit()
   await loadModel(MMPROJ).catch(async error => {
     await loadModel()
-    throw error
+    throw new Error(firstLine(error))
   })
   controller.signal.throwIfAborted()
   progress.hidden = true
@@ -547,7 +548,7 @@ async function boot() {
   } catch (error) {
     return fail('This browser gives the page no storage, for example in a private window.', firstLine(error))
   }
-  gpu = (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
+  gpu = !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
   if (!gpu) note.textContent = 'This browser gives the page no usable GPU: the model will run on the processor, slowly.'
   load.disabled = false
   if (!cached) return
