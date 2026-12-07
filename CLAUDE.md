@@ -5,7 +5,7 @@ Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wll
 ## Commands
 
 ```sh
-npm test            # build, then node --test test/ (7 tests, no network, no model)
+npm test            # build, then node --test test/ (9 tests, no network, no model)
 npm start           # build, serve dist/ with COOP and COEP on 127.0.0.1:8080
 PLAIN=1 npm start   # the same without the headers: wllama runs on one thread
 ```
@@ -14,13 +14,13 @@ There is no automated browser test. Before a deploy, load the page in a browser 
 
 ## Traps
 
-- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`; esbuild bundles the script with `history.js`). `test/page.test.mjs` holds it to 20,000 bytes with gzip (the owner's limit since 2026-12-06) and to no URL but wllama on jsDelivr, the two model files on Hugging Face, the site and two namespaces. `dist/` also gets `mcp.js` (imported on the first click on Tools), `index.html.br` and `mcp.js.br` (Brotli 11, served by the routes in `vercel.json`) and `og.png` (link preview).
-- wllama comes from jsDelivr at the exact version 4.0.0, never from Vercel: the Hobby team pauses above 100 GB of transfer a month, and it serves the company site too. The import map pins `esm/index.min.js` by sha384. A version bump changes the hash, the wasm URL and the test's URL list together.
+- `dist/index.html` is the product, built from `index.html` (inline `<style>` and `<script type="module">`; esbuild bundles the script with `history.js` and `template.jinja` as text). `test/page.test.mjs` holds it to 20,000 bytes with gzip (the owner's limit since 2026-12-06) and to no URL but wllama on jsDelivr (the script, the main wasm and the compat wasm), the two model files on Hugging Face, the site and two namespaces. `dist/` also gets `mcp.js` (imported on the first click on Tools), `index.html.br` and `mcp.js.br` (Brotli 11, served by the routes in `vercel.json`) and `og.png` (link preview).
+- wllama comes from jsDelivr at the exact version 4.0.0, never from Vercel: the Hobby team pauses above 100 GB of transfer a month, and it serves the company site too. `verified()` fetches `esm/index.min.js` and the wasm (main or compat, chosen with wllama's own test) with `fetch(url, { integrity })` and loads them from blob URLs; the same blob goes to the default path and `setCompat`. A version bump changes the three URLs, their three sha384 hashes and the test's URL list together. Compute each hash from the file itself.
 - The `Wllama` constructor starts its own feature check without `await`, so a failure there is an unhandled rejection. The page checks wasm exceptions and SIMD first (`FEATURES`, bytes copied from wllama's utils) and shows the card.
 - Sampling fields use the OpenAI names (`temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`). llama-server ignores unknown keys, so a wrong name does nothing and raises no error.
 - Only the `abortSignal` stops generation; leaving the stream loop does not. wllama checks it between steps, so Stop waits for up to one decode step or prompt batch.
-- llama-server reads the templated prompt with special tokens on. A typed message or a tool result that contains `<|im_start|>` or `<|im_end|>` can open or close a turn. README says so; do not claim otherwise.
-- Earlier messages must stay byte-identical between requests, or the prompt cache reads the whole history again. Only the answer goes into history, never the reasoning; tool calls only when they ran.
+- llama-server reads the templated prompt with special tokens on. `neutral` (history.js) puts U+2060 after the `<` of every `<|` in typed text, tool results and MCP tool definitions before they reach the model. `<think>` and `<tool_call>` are plain text to the tokenizer and stay as they are; README says so, do not claim more.
+- Earlier messages must stay byte-identical between requests, or the prompt cache reads the whole history again. `template.jinja` is the template from the pinned GGUF with one change: every assistant turn renders `<think>` with its reasoning (empty when thinking was off), so the cache matches the previous answer. Keep it equal to the GGUF template apart from that line; llama.cpp then warns at load that the template keeps reasoning, which is expected. A long answer can still miss: the tokenizer may split it into other tokens than the model wrote. Only the answer goes into history, never the reasoning; tool calls only when they ran.
 - mtmd decodes images with stb_image (no WebP, no AVIF): the page redraws every image to PNG, at most 1,024 px on the long side.
 - The cache entry of a model is matched by its URL and its `mmprojUrl`. The page downloads `mmproj-F16.gguf` with `cacheManager.download` (so the bar shows 668 MB, not 1.9 GB), then calls `exit()` and loads both again from OPFS.
 - The token count for trimming is wllama's `tokenize` of each message's text plus 5 per message and `IMAGE_TOKENS` per image. The template's fixed tool instructions are not counted, so with tools on and a full history an answer can stop a few hundred tokens before `ANSWER` (4,096).
