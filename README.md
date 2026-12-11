@@ -2,7 +2,7 @@
 
 Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab: https://llm-wasm.vercel.app/
 
-The page is one HTML file, `dist/index.html`: 27,381 bytes, 9,906 bytes with gzip and 8,627 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-07). Vercel sends the Brotli copy to every browser that accepts Brotli (`vercel.json`). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 33,357 bytes, 11,785 bytes with gzip and 10,287 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-12). Vercel sends the Brotli copy to every browser that accepts Brotli (`vercel.json`). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
 What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download, and the vision part only with the first image:
 
