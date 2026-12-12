@@ -46,6 +46,7 @@ body {
 
 header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: .6rem;
   padding: .8rem max(1.25rem, (100% - 72rem)/2);
@@ -161,8 +162,10 @@ textarea::placeholder { color: var(--muted); }
 textarea:focus-visible { outline-offset: 0; }
 #send { min-height: 2.9rem; min-width: 4.5rem; border-radius: 12px; }
 #attach { min-height: 2.9rem; border-radius: 12px; }
-#attachment { grid-column: 1 / -1; display: flex; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: var(--muted); }
-#preview { height: 3.5rem; border-radius: 6px; }
+#attachment { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: var(--muted); }
+#preview { width: 3.5rem; height: 3.5rem; object-fit: contain; border-radius: 6px; }
+#vision { flex: 1 1 8rem; }
+#vision:empty { display: none; }
 .question img { display: block; max-width: 100%; max-height: 12rem; margin-bottom: 0.4rem; border-radius: 8px; }
 
 #status {
@@ -223,6 +226,7 @@ h2 { font-size: clamp(1.8rem,4vw,2.65rem); letter-spacing: -.048em; font-weight:
 .suggest { color: var(--ink); background: var(--raised); font-size: .875rem; border: 1px solid var(--line); font-weight: 500; }
 .suggest:hover:enabled { background: var(--soft); border-color: var(--accent); }
 #composer { padding: .6rem; margin: 0 var(--column) max(1rem,env(safe-area-inset-bottom)); border: 1px solid var(--line); border-radius: 1.15rem; background: var(--raised); box-shadow: 0 5px 25px #0f20300a; grid-template-columns: auto minmax(0,1fr) auto; }
+#composer { max-height: 55dvh; overflow-y: auto; }
 #composer:focus-within { border-color: var(--muted); }
 #input { border: 0; padding: .65rem .5rem; min-width: 0; width: 100%; max-height: min(12rem,30dvh); }
 #attach { border: none; }
@@ -245,6 +249,7 @@ h2 { font-size: clamp(1.8rem,4vw,2.65rem); letter-spacing: -.048em; font-weight:
   header button svg { display: none; }
   #composer { gap: .35rem; padding: .45rem; margin-inline: .65rem; }
   #attach { padding-inline: .45rem; }
+  #detach { margin-left: auto; }
   #attach span { position: absolute; clip-path: inset(50%); }
   #send { min-width: 3.8rem; padding-inline: .6rem; }
 }
@@ -290,7 +295,7 @@ const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2,
 const engine = {}
 
 let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, busy = false, halted = false, rounds = 0
-let turns = []
+let turns = [], selection = 0
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 const seconds = ms => `${(ms / 1000).toFixed(1)} s`
@@ -386,6 +391,11 @@ async function add(message) {
 }
 
 function setAttached(image) {
+  selection++
+  if (preview.src) {
+    URL.revokeObjectURL(preview.src)
+    preview.removeAttribute('src')
+  }
   attachedImage = image
   attachment.hidden = !image
   if (!image) return
@@ -394,6 +404,8 @@ function setAttached(image) {
 }
 
 async function attachImage(file) {
+  if (attach.disabled) return
+  const current = ++selection
   if (!file?.type.startsWith('image/')) {
     status.textContent = 'Only images can be attached.'
     return
@@ -405,10 +417,13 @@ async function attachImage(file) {
   try {
     const bitmap = await createImageBitmap(file)
     const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height))
-    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale))
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)))
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    setAttached(await canvas.convertToBlob())
+    bitmap.close()
+    const image = await canvas.convertToBlob()
+    if (selection === current) setAttached(image)
   } catch (error) {
+    if (selection !== current) return
     status.textContent = `This image could not be read: ${firstLine(error)}.`
   }
 }
@@ -420,8 +435,10 @@ function refuse(text) {
   setAttached(turn.image ?? attachedImage)
   progress.hidden = true
   const range = new Range()
-  range.setStartBefore([...log.querySelectorAll('.question')].at(-1))
+  const question = [...log.querySelectorAll('.question')].at(-1)
+  range.setStartBefore(question)
   range.setEndAfter(log.lastChild)
+  for (const img of question.querySelectorAll('img')) URL.revokeObjectURL(img.src)
   range.deleteContents()
   answer = undefined
   setBusy(false)
@@ -530,6 +547,7 @@ function failed(error) {
 }
 
 async function see() {
+  progress.value = 0
   progress.hidden = false
   status.textContent = 'Downloading the image reader'
   await wllama.cacheManager.download(MMPROJ, { progressCallback: downloaded, signal: controller.signal })
@@ -591,7 +609,7 @@ function downloaded({ loaded, total }) {
 }
 
 async function room() {
-  await navigator.storage.persist()
+  await navigator.storage.persist?.().catch(() => false)
   const { quota, usage } = await navigator.storage.estimate()
   return quota - usage
 }
@@ -604,7 +622,8 @@ async function loadModel(mmprojUrl) {
 }
 
 async function start(mmprojUrl) {
-  load.disabled = true
+  load.disabled = remove.disabled = true
+  progress.value = 0
   alert.hidden = true
   progress.hidden = false
   load.textContent = 'Loading model…'
@@ -615,13 +634,13 @@ async function start(mmprojUrl) {
   } catch (error) {
     fail('The model did not load.', firstLine(error))
     load.textContent = 'Try again'
-    load.disabled = false
+    load.disabled = remove.disabled = false
     return
   }
   progress.hidden = load.hidden = true
   $('ideas').hidden = false
   note.textContent = gpu ? 'Model ready · WebGPU available' : 'Model ready · CPU'
-  remove.hidden = input.disabled = send.disabled = attach.disabled = false
+  remove.disabled = remove.hidden = input.disabled = send.disabled = attach.disabled = false
   input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
   status.textContent = `Ready in ${seconds(performance.now() - started)}.${gpu ? '' : ` No usable GPU: the processor runs the model on ${threads}, so answers come slowly.`}`
@@ -682,17 +701,23 @@ detach.addEventListener('click', () => {
 })
 load.addEventListener('click', async () => {
   load.disabled = true
-  const free = await room()
-  if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)}, this browser leaves the page ${megabytes(free)}.`)
-  start()
+  try {
+    const free = await room()
+    if (free >= MODEL_BYTES) return start()
+    fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)}, this browser leaves the page ${megabytes(free)}.`)
+  } catch (error) {
+    fail('Cannot check available storage.', firstLine(error))
+  }
+  load.disabled = false
 })
 remove.addEventListener('click', async () => {
-  remove.disabled = true
+  remove.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
   try {
     await wllama.exit()
     await wllama.cacheManager.clear()
   } catch (error) {
-    return fail('The model was not removed.', firstLine(error))
+    remove.disabled = false
+    return fail('The model was not removed.', `${firstLine(error)}. Try again or reload the page.`)
   }
   location.reload()
 })
@@ -703,8 +728,13 @@ $('ideas').addEventListener('click', event => {
 })
 clear.addEventListener('click', () => {
   turns = []
+  input.value = ''
+  setAttached()
+  for (const img of log.querySelectorAll('img')) URL.revokeObjectURL(img.src)
   log.replaceChildren()
   scroll.prepend(intro)
+  clear.disabled = true
+  scroll.scrollTop = 0
   answer = undefined
   status.textContent = ''
   input.focus()

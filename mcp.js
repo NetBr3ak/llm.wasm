@@ -85,10 +85,11 @@ async function run({ function: { name, arguments: json } }, signal) {
 }
 
 const STYLE = `
-#mcp { width: min(32rem, 100% - 2rem); margin: 4rem auto auto; padding: 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); }
+#mcp { width: min(32rem, 100% - 2rem); margin: min(4rem, 8dvh) auto auto; max-height: 84dvh; overflow: auto; overflow-wrap: anywhere; padding: 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); }
 #mcp::backdrop { background: oklch(0 0 0 / 0.3); }
-#mcp div { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
-#mcp input { flex: 1; min-width: 0; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+#mcp .close { float: right; padding: 0 .65rem; background: var(--sunken); color: var(--ink); }
+#mcp div { clear: both; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
+#mcp input { flex: 1 1 12rem; min-width: 0; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
 #mcp p, #servers { margin-top: 0.6rem; font-size: 0.875rem; color: var(--muted); }
 #servers { padding-left: 1.1rem; }
 #servers button { margin-left: 0.3rem; padding: 0.15rem 0.6rem; font-size: 0.875rem; background: none; border-color: var(--line); color: var(--ink); }
@@ -112,10 +113,22 @@ export function panel(button) {
   form.popover = 'auto'
   form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul>'
+  form.innerHTML = '<button type="button" class="close" aria-label="Close tools">×</button><label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
+  const submit = form.querySelector('div button')
+  const hint = note.textContent
   let connecting
-  form.ontoggle = e => { if (e.newState === 'closed') connecting?.abort() }
+  form.querySelector('.close').onclick = () => {
+    form.hidePopover()
+    button.focus()
+  }
+  form.onbeforetoggle = e => {
+    if (e.newState !== 'closed' || !connecting) return
+    connecting.abort()
+    connecting = undefined
+    submit.disabled = false
+    note.textContent = hint
+  }
   const show = () => list.replaceChildren(...servers.map(server => {
     const item = document.createElement('li'), remove = document.createElement('button')
     item.textContent = `${server.name}: ${server.tools.map(t => t.name).join(', ')} `
@@ -127,10 +140,14 @@ export function panel(button) {
   }))
   form.onsubmit = async e => {
     e.preventDefault()
+    if (connecting) return
     note.textContent = 'Connecting'
-    connecting = new AbortController()
+    submit.disabled = true
+    const request = new AbortController()
+    connecting = request
     try {
-      const server = await connect(field.value.trim(), connecting.signal)
+      const server = await connect(field.value.trim(), request.signal)
+      if (request.signal.aborted) return
       const size = JSON.stringify(functions([...servers, server].flatMap(s => s.tools))).length
       if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
       servers.push(server)
@@ -138,10 +155,16 @@ export function panel(button) {
       note.textContent = `Connected to ${server.name}: ${server.tools.length === 1 ? '1 tool' : `${server.tools.length} tools`}.`
       show()
     } catch (error) {
+      if (request.signal.aborted) return
       note.textContent = `Not connected: ${error instanceof TypeError ? 'no answer, or CORS blocks this page' : error.message}.`
+    } finally {
+      if (connecting === request) {
+        connecting = undefined
+        submit.disabled = false
+      }
     }
   }
   button.parentElement.after(form)
   button.popoverTargetElement = form
-  form.showPopover()
+  form.showPopover({ source: button })
 }
