@@ -72,7 +72,18 @@ button:disabled { background: var(--line); color: var(--muted); cursor: default;
 #clear:disabled, #remove:disabled, #attach:disabled { color: var(--muted); }
 #clear, #tools, #remove, #attach, #detach { font-size: 0.875rem; padding: 0.35rem 0.75rem; background: none; border-color: var(--line); color: var(--ink); }
 
-#scroll { overflow-y: auto; padding: 2.5rem var(--column) 2rem; }
+#latest, #scroll { grid-area: 2 / 1; }
+#latest, .copy {
+  color: var(--ink);
+  background: var(--raised);
+  border-color: var(--line);
+  padding: .38rem .8rem;
+  font-size: .825rem;
+}
+#latest:hover, .copy:hover { background: var(--soft); border-color: var(--muted); }
+#latest { place-self: end center; z-index: 1; border-radius: 2rem; margin-bottom: .6rem; box-shadow: 0 3px 14px #0001; }
+.copy { margin-top: .75rem; }
+#scroll { scroll-padding-bottom: 4rem; overflow-y: auto; padding: 2.5rem var(--column) 2rem; }
 
 h2 { font-size: 1.75rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; margin: 0 0 0.75rem; text-wrap: balance; }
 #start { margin-top: 1.75rem; }
@@ -225,8 +236,7 @@ h2 { font-size: clamp(1.8rem,4vw,2.65rem); letter-spacing: -.048em; font-weight:
 #ideas { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem; }
 .suggest { color: var(--ink); background: var(--raised); font-size: .875rem; border: 1px solid var(--line); font-weight: 500; }
 .suggest:hover:enabled { background: var(--soft); border-color: var(--accent); }
-#composer { padding: .6rem; margin: 0 var(--column) max(1rem,env(safe-area-inset-bottom)); border: 1px solid var(--line); border-radius: 1.15rem; background: var(--raised); box-shadow: 0 5px 25px #0f20300a; grid-template-columns: auto minmax(0,1fr) auto; }
-#composer { max-height: 55dvh; overflow-y: auto; }
+#composer { padding: .6rem; margin: 0 var(--column) max(1rem,env(safe-area-inset-bottom)); border: 1px solid var(--line); border-radius: 1.15rem; background: var(--raised); box-shadow: 0 5px 25px #0f20300a; grid-template-columns: auto minmax(0,1fr) auto; max-height: 55dvh; overflow-y: auto; }
 #composer:focus-within { border-color: var(--muted); }
 #input { border: 0; padding: .65rem .5rem; min-width: 0; width: 100%; max-height: min(12rem,30dvh); }
 #attach { border: none; }
@@ -339,9 +349,47 @@ function blocks(text) {
   })
 }
 
+const latest = $('latest')
+function nearEnd() {
+  return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48
+}
+function showLatest() {
+  latest.hidden = !log.childElementCount || nearEnd()
+}
+scroll.addEventListener('scroll', showLatest)
+const resize = new ResizeObserver(showLatest)
+resize.observe(log)
+resize.observe(scroll)
+latest.addEventListener('click', () => {
+  scroll.scrollTop = scroll.scrollHeight
+  input.focus({ preventScroll: true })
+})
+
+function copyButton(body, text) {
+  const button = el('button', 'Copy reply', 'copy')
+  button.setAttribute('aria-live', 'polite')
+  let timer
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(text.trim())
+      button.textContent = 'Copied'
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(body)
+      const selection = getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      button.textContent = 'Selected · copy manually'
+    }
+    clearTimeout(timer)
+    timer = setTimeout(() => { button.textContent = 'Copy reply' }, 2500)
+  }
+  body.after(button)
+}
+
 function render() {
   const { text, reasoning, thought, body, writing } = answer
-  const stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48
+  const stick = nearEnd()
   thought.hidden = !reasoning.trim()
   thought.lastChild.textContent = reasoning.trim()
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
@@ -349,7 +397,7 @@ function render() {
   if (writing) {
     (body.lastChild ?? body).append(el('span', '', 'caret'))
     status.textContent = answer.status
-  }
+  } else if (text.trim()) copyButton(body, text)
   if (stick) scroll.scrollTop = scroll.scrollHeight
   answer.frame = 0
 }
@@ -416,12 +464,19 @@ async function attachImage(file) {
   }
   try {
     const bitmap = await createImageBitmap(file)
+    if (selection !== current) {
+      bitmap.close()
+      return
+    }
     const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height))
     const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)))
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
     const image = await canvas.convertToBlob()
-    if (selection === current) setAttached(image)
+    if (selection === current) {
+      status.textContent = ''
+      setAttached(image)
+    }
   } catch (error) {
     if (selection !== current) return
     status.textContent = `This image could not be read: ${firstLine(error)}.`
@@ -688,6 +743,10 @@ addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) 
 addEventListener('drop', e => {
   if (!e.dataTransfer.types.includes('Files')) return
   e.preventDefault()
+  if (e.dataTransfer.files.length > 1) {
+    status.textContent = 'Attach one image at a time.'
+    return
+  }
   attachImage(e.dataTransfer.files[0])
 })
 attach.addEventListener('click', () => picker.click())
@@ -775,10 +834,10 @@ boot()
       </g>
     </svg>
     <h2>Chat with AI locally</h2>
-    <p id="pitch">Qwen3.5-2B runs in this browser tab. Your messages stay on this device unless you use external tools.</p>
+    <p id="pitch">Qwen3.5-2B runs here. Messages and images stay on your device unless you use external tools.</p>
     <div id="start">
       <button id="load" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download model · 1.21 GB</button>
-      <p id="note">Downloaded once, then loaded from this browser.</p>
+      <p id="note">Saved in this browser. The chat clears on reload.</p>
       <button id="remove" hidden>Remove the downloaded model</button>
     </div>
     <div id="ideas" hidden>
@@ -789,6 +848,7 @@ boot()
   </section>
   <div id="log" role="log" aria-label="Conversation"></div>
 </main>
+<button id="latest" hidden>↓ Latest reply</button>
 <form id="composer" aria-label="Message">
   <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
   <button type="button" id="attach" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q0-2 2-2h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg><span>Image</span></button>
