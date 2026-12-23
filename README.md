@@ -1,6 +1,6 @@
 # llm.wasm
 
-Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab: https://llm-wasm.vercel.app/
+Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab. The public demo is switched off; `npm start` runs the page on your computer.
 
 The page is one HTML file, `dist/index.html`: 34,126 bytes, 12,014 bytes with gzip and 10,526 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-12). Vercel sends the Brotli copy to every browser that accepts Brotli (`vercel.json`). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
