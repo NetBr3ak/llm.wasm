@@ -2,13 +2,13 @@
 
 Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab. The public demo is switched off; `npm start` runs the page on your computer.
 
-The page is one HTML file, `dist/index.html`: 34,126 bytes, 12,014 bytes with gzip and 10,526 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-12). Vercel sends the Brotli copy to every browser that accepts Brotli (`vercel.json`). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 35,405 bytes, 12,493 bytes with gzip and 10,896 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-23). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
 What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download, and the vision part only with the first image:
 
 | File | From | Size |
 |---|---|---|
-| The page | Vercel | 8,627 bytes with Brotli |
+| The page | your computer (`npm start`) | 35,405 bytes |
 | wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 17,641,894 bytes, 3,535,742 sent with Brotli |
@@ -25,11 +25,11 @@ npm test         # build, then the page size and URL checks and the helper tests
 
 wllama needs WebAssembly exceptions and SIMD. The page checks both before it starts and shows a card if one is missing. For browsers without JSPI or relaxed SIMD (Firefox: without relaxed SIMD), the page gives wllama its compat build (`@wllama/wllama-compat@4.0.0`, also from jsDelivr), with wllama's own test. A browser without WebGPU runs the model on the processor, and the page says that answers will come slowly. Only Chromium was tested (below).
 
-Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. Vercel sends both (`vercel.json`), and jsDelivr and Hugging Face send the CORS headers that `require-corp` asks for. A host without the two headers gets one thread. A push to `main` deploys: Vercel runs `npm ci` and `node build.mjs`. `PLAIN=1 npm start` serves without the headers.
+Threads need a cross-origin isolated page: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp`. `npm start` sends both, and jsDelivr and Hugging Face send the CORS headers that `require-corp` asks for. A host without the two headers gets one thread. `vercel.json` holds the same headers for hosting on Vercel. `PLAIN=1 npm start` serves without the headers.
 
 ## Why wllama comes from jsDelivr
 
-The page is on Vercel's free Hobby plan. A Hobby team that sends more than 100 GB in a month is paused for about 30 days, and the same team serves the company site. The wasm is 2.35 MB with Brotli, so serving it from Vercel would use up 100 GB at about 42,000 new visitors a month. jsDelivr serves npm packages for free.
+The public demo ran on Vercel's free Hobby plan, which pauses a team for about 30 days after 100 GB of transfer in a month. The wasm is 2.35 MB with Brotli, so serving it from there would use up 100 GB at about 42,000 new visitors a month. jsDelivr serves npm packages for free, and the repository stays small.
 
 The page fetches `index.min.js` and the wasm file (main or compat) with `fetch(url, { integrity })` and a sha384 hash written in `index.html`, then loads each from a blob URL. The browser refuses a file that does not match. Tested on 2026-12-07 with a changed copy of each file: with a changed script the page showed "The engine did not load."; with a changed wasm no wllama worker started and no request went to Hugging Face. The check matters for the wasm too: wllama 4.0.0 runs JavaScript from a section of the wasm file in its worker, on the page's origin.
 
@@ -57,7 +57,7 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 | `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
 | `build.mjs` | Minifies the CSS and bundles the script with esbuild, then writes `dist/index.html`, `dist/mcp.js` and Brotli 11 copies of both. |
 | `serve.mjs` | Local server with COOP and COEP. |
-| `vercel.json` | The headers (COOP and COEP; `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no other site can show the page in a frame) and the routes that send the Brotli copies. |
+| `vercel.json` | Configuration for hosting on Vercel, not used now. The headers (COOP and COEP; `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no other site can show the page in a frame) and the routes that send the Brotli copies. |
 
 - Load settings: `n_ctx` 16384, `n_parallel` 1, `kv_unified` false. Flash attention, batch sizes and cache types stay at wllama's defaults. One chat needs one slot. With wllama's defaults (4 slots, one shared cache) llama.cpp warns that flash attention falls back to the processor; with one slot the warning is gone. The key-value cache in f16 takes 12 KiB per token on the 6 attention layers of this hybrid model, so 192 MiB at 16,384 tokens (from the GGUF metadata).
 - Sampling without Think first, for text and images, is sent per request with the field names that llama-server reads: `temperature` 0.6, `top_p` 0.95, `top_k` 20, `min_p` 0, `presence_penalty` 0. The reason is measured, see "Answers in Polish" below.
