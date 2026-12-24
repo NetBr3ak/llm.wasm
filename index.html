@@ -3,284 +3,174 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>llm.wasm: chat with AI locally</title>
-<meta name="description" content="Chat with AI locally">
+<title>llm.wasm: a language model in a browser tab</title>
+<meta name="description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
 <link rel="canonical" href="https://llm-wasm.vercel.app/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://llm-wasm.vercel.app/">
-<meta property="og:title" content="llm.wasm: chat with AI locally">
-<meta property="og:description" content="Chat with AI locally">
+<meta property="og:title" content="llm.wasm: a language model in a browser tab">
+<meta property="og:description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
 <meta property="og:image" content="https://llm-wasm.vercel.app/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://llm-wasm.vercel.app/","applicationCategory":"DeveloperApplication"}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f0661f'/%3E%3Cpath d='M7 11l4.5 11L16 14l4.5 8L25 11' fill='none' stroke='%23181b1f' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23086365'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.5'%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3Ccircle cx='16' cy='16' r='10.5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
+@property --reach { syntax: '<length>'; inherits: false; initial-value: 0px; }
 :root {
-  --bg: light-dark(#f7f8fa, #111316);
-  --raised: light-dark(white, #1d2025);
-  --ink: light-dark(#16191d, #f8f8f9);
-  --muted: light-dark(#555e69, #adb6c2);
-  --line: light-dark(#d5d9de, #373e45);
-  --accent: light-dark(#ff7939, #ff894d);
-  --soft: light-dark(#fff0e7, #472715);
-  --spring: cubic-bezier(.2,.8,.2,1);
-  --sunken: light-dark(#ebeef2, #171a20);
-  --column: max(1rem, (100% - 46rem) / 2);
+  --slab: light-dark(#fbfcfb, #060b0d);
+  --sunken: light-dark(#e8efee, #121c1f);
+  --ink: light-dark(#0b191b, #edf3f2);
+  --muted: light-dark(#4a5d60, #9fb2b3);
+  --line: light-dark(#cfdad9, #253538);
+  --accent: light-dark(#086365, #66cfc5);
+  --on: light-dark(#fff, #03110f);
+  --out: cubic-bezier(.16, 1, .3, 1);
+  --calm: cubic-bezier(.65, 0, .35, 1);
+  --column: min(46rem, 52vw);
+  --pad: clamp(1.25rem, 3.4vw, 3rem);
   color-scheme: light dark;
 }
-
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-
 body {
-  height: 100dvh;
-  display: grid;
-  grid-template-rows: auto minmax(0,1fr) auto;
-  grid-template-columns: minmax(0,1fr);
-  background: var(--bg);
-  color: var(--ink);
-  font: 16px/1.55 system-ui, sans-serif;
-}
-
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-
-header {
+  min-height: 100dvh;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .6rem;
-  padding: .8rem max(1.25rem, (100% - 72rem)/2);
-  background: var(--raised);
-  border-bottom: 1px solid var(--line);
-  font-size: 0.875rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: radial-gradient(ellipse 9% 4% at 76% 66%, #0000 94%, #fff9 95%, #0000), radial-gradient(ellipse 15% 7% at 76% 66%, #0000 96%, #fff6 97%, #0000), radial-gradient(ellipse 22% 10% at 76% 66%, #0000 97%, #fff4 98%, #0000), linear-gradient(light-dark(#a9bfc2, #04090b), light-dark(#e4eceb, #2b4548) 30%, light-dark(#c3d3d3, #1b3033) 30.2%, light-dark(#4f7f82, #04181c)) fixed;
+  color: var(--ink);
+  font: 1rem/1.6 system-ui, sans-serif;
 }
+canvas { position: fixed; inset: 0; width: 100%; height: 100lvh; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+#slab {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  width: var(--column);
+  padding: 1.5rem var(--pad) max(1.5rem, env(safe-area-inset-bottom));
+  background: var(--slab);
+}
+h1 { display: flex; justify-content: space-between; font-size: 1rem; line-height: 1.6; }
+h1 span { font-weight: 400; color: var(--muted); }
+#figure { display: flex; align-items: baseline; gap: .12em; margin-left: -.05em; font-size: min(11rem, 27cqi); line-height: 1; letter-spacing: -.045em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#number { font-weight: inherit; }
+#unit { font-size: 1rem; letter-spacing: 0; font-weight: 400; color: var(--muted); }
+#status { color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#intro p { max-width: 34rem; text-wrap: pretty; }
+table { width: 100%; margin: 1.5rem 0; border-collapse: collapse; }
+td, th { padding: .6rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
+td { padding-left: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+small { display: block; font-size: .875rem; color: var(--muted); }
+
 button {
-  font: inherit;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  padding: 0.55rem 1rem;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: var(--accent);
-  color: light-dark(oklch(0.18 0.012 250), oklch(0.17 0.01 250));
-  cursor: pointer;
-}
-button:hover:not(:disabled) { background: light-dark(oklch(0.64 0.19 40), oklch(0.77 0.16 48)); }
-button:active:not(:disabled) { transform: translateY(1px); }
-button:disabled { background: var(--line); color: var(--muted); cursor: default; }
-#clear:hover:not(:disabled), #tools:hover, #remove:hover:not(:disabled), #attach:hover:not(:disabled), #detach:hover { background: var(--raised); }
-#clear:disabled, #remove:disabled, #attach:disabled { color: var(--muted); }
-#clear, #tools, #remove, #attach, #detach { font-size: 0.875rem; padding: 0.35rem 0.75rem; background: none; border-color: var(--line); color: var(--ink); }
-
-#latest, #scroll { grid-area: 2 / 1; }
-#latest, .copy {
-  color: var(--ink);
-  background: var(--raised);
-  border-color: var(--line);
-  padding: .38rem .8rem;
-  font-size: .825rem;
-}
-#latest:hover, .copy:hover { background: var(--soft); border-color: var(--muted); }
-#latest { place-self: end center; z-index: 1; border-radius: 2rem; margin-bottom: .6rem; box-shadow: 0 3px 14px #0001; }
-.copy { margin-top: .75rem; }
-#scroll { scroll-padding-bottom: 4rem; overflow-y: auto; padding: 2.5rem var(--column) 2rem; }
-
-h2 { font-size: 1.75rem; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; margin: 0 0 0.75rem; text-wrap: balance; }
-#start { margin-top: 1.75rem; }
-#note { margin: 0.6rem 0 0; font-size: 0.875rem; color: var(--muted); }
-#remove { margin-top: 0.6rem; }
-
-progress {
-  display: block;
-  width: 100%;
-  height: 4px;
-  grid-column: 1 / -1;
+  position: relative;
+  overflow: hidden;
+  min-height: 2.75rem;
+  padding: .5rem 1.25rem;
   border: 0;
-  border-radius: 2px;
-  appearance: none;
-  background: var(--line);
-}
-progress::-webkit-progress-bar { background: var(--line); border-radius: 2px; }
-progress::-webkit-progress-value { background: var(--accent); border-radius: 2px; }
-progress::-moz-progress-bar { background: var(--accent); border-radius: 2px; }
-
-#alert {
-  margin-top: 1.75rem;
-  padding: 0.9rem 1.1rem;
-  border: 1px solid light-dark(oklch(0.72 0.13 30), oklch(0.52 0.13 30));
-  border-radius: 8px;
-  background: light-dark(oklch(0.95 0.03 30), oklch(0.27 0.05 30));
-  overflow-wrap: anywhere;
-}
-
-#log { display: flex; flex-direction: column; gap: 1.75rem; }
-.question {
-  align-self: flex-end;
-  max-width: 85%;
-  padding: 0.6rem 0.95rem;
-  border: 1px solid var(--line);
-  border-radius: 16px 16px 4px 16px;
-  background: var(--raised);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.prose { white-space: pre-wrap; overflow-wrap: anywhere; }
-.answer > div > * + * { margin-top: 0.85rem; }
-pre {
-  padding: 0.75rem 0.95rem;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0;
   background: var(--sunken);
-  font: 0.875rem/1.5 ui-monospace, Menlo, Consolas, monospace;
-}
-code { font: 0.875em ui-monospace, Menlo, Consolas, monospace; padding: 0.1em 0.3em; border-radius: 4px; background: var(--sunken); }
-
-.thought { margin-bottom: 0.85rem; color: var(--muted); font-size: 0.875rem; }
-.thought summary { cursor: pointer; width: fit-content; }
-.thought > div { margin-top: 0.4rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-.caret {
-  display: inline-block;
-  width: 0.5em;
-  height: 1.05em;
-  margin-left: 2px;
-  vertical-align: -0.18em;
-  border-radius: 1px;
-  background: var(--accent);
-  animation: blink 1s steps(2, jump-none) infinite;
-}
-@keyframes blink { 50% { opacity: 0; } }
-
-#composer {
-  display: grid;
-  align-items: end;
-  gap: 0.45rem 0.5rem;
-}
-textarea {
-  min-height: 2.9rem;
-  max-height: 12rem;
-  padding: 0.6rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--raised);
-  color: var(--ink);
+  color: inherit;
   font: inherit;
-  resize: none;
-  field-sizing: content;
-}
-textarea::placeholder { color: var(--muted); }
-textarea:focus-visible { outline-offset: 0; }
-#send { min-height: 2.9rem; min-width: 4.5rem; border-radius: 12px; }
-#attach { min-height: 2.9rem; border-radius: 12px; }
-#attachment { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-size: 0.8125rem; color: var(--muted); }
-#preview { width: 3.5rem; height: 3.5rem; object-fit: contain; border-radius: 6px; }
-#vision { flex: 1 1 8rem; }
-#vision:empty { display: none; }
-.question img { display: block; max-width: 100%; max-height: 12rem; margin-bottom: 0.4rem; border-radius: 8px; }
-
-#status {
-  grid-column: 1 / -1;
-  min-height: 1.5em;
-  padding: 0 0 0.75rem;
-  color: var(--muted);
-  font-size: 0.8125rem;
-  font-variant-numeric: tabular-nums;
-}
-
-
-.mark { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; letter-spacing: -.05em; }
-.mark svg { width: 1.9rem; }
-.think { display: flex; align-items: center; margin-left: auto; cursor: pointer; min-height: 2.6rem; margin-right: .55rem; font-weight: 500; gap: .6rem; }
-.think input {
-  appearance: none;
-  border-radius: 2em;
-  width: 2.25rem;
-  height: 1.3rem;
-  background: var(--muted);
+  font-weight: 600;
   cursor: pointer;
+  transition: translate .16s var(--out), background .28s, color .28s;
 }
-.think input::before {
-  content: "";
-  display: block;
-  background: var(--raised);
-  width: .96rem;
-  height: .96rem;
-  border-radius: 100%;
-  margin: .17rem;
-  transition: translate .18s var(--spring);
+button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 110%; aspect-ratio: 1; border: 1px solid; border-radius: 50%; translate: -50% -50%; scale: 0; opacity: 0; }
+button:active:enabled { translate: 0 1px; }
+button:disabled { color: var(--muted); cursor: default; }
+@media (hover: hover) { button:hover:enabled::after { scale: 1; opacity: .5; transition: scale .9s var(--out), opacity .28s; } }
+#load, #send { background: var(--accent); color: var(--on); }
+#load { width: 100%; min-height: 4rem; text-align: left; }
+#load:disabled, #send:disabled { background: var(--sunken); color: var(--muted); }
+#note { margin-top: 1rem; font-size: .875rem; color: var(--muted); }
+#switches { position: fixed; top: 0; right: 0; z-index: 1; display: flex; }
+#switches button { width: 3rem; height: 3rem; padding: .9rem; background: var(--slab); }
+svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; }
+
+progress { position: absolute; inset: 0 0 auto; width: 100%; height: 3px; border: 0; appearance: none; background: var(--line); }
+progress::-webkit-progress-bar { background: none; }
+progress::-webkit-progress-value { background: var(--accent); }
+progress::-moz-progress-bar { background: var(--accent); }
+#alert { margin: 1rem 0; padding: 1rem; background: light-dark(#7a1f12, #ffb4a3); color: light-dark(#fff, #250500); overflow-wrap: anywhere; }
+
+body[data-scene=first] :is(h1 span, #composer), body:not([data-scene=first]) #intro, body:not([data-scene=chat]) #scroll { display: none; }
+#slab:has(> progress:not([hidden])) :is(#load, #note) { display: none; }
+[data-scene=first] #status:not(:empty) { margin-bottom: 1rem; }
+[data-scene=first] #figure { margin: 1.5rem 0 1.25rem -.05em; }
+[data-scene=chat] #slab { height: 100dvh; }
+[data-scene=chat] #figure { font-size: 3.5rem; margin-top: 1rem; }
+#figure:has(b:empty) { display: none; }
+#scroll { flex: 1; min-height: 0; margin: 1rem calc(-1 * var(--pad)) 0; padding: 0 var(--pad) 1.5rem; overflow-y: auto; }
+#latest { z-index: 1; align-self: flex-end; margin-bottom: -2.75rem; }
+
+.question { padding: 1.5rem 0 .75rem; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question:not(:first-child) { margin-top: 1.5rem; border-top: 1px solid var(--line); }
+.question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
+.prose, .thought > div { white-space: pre-wrap; overflow-wrap: anywhere; }
+.answer > div > * + * { margin-top: 1rem; }
+pre, code { font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
+pre { padding: 1rem; overflow-x: auto; }
+code { padding: .1em .3em; }
+summary { width: fit-content; cursor: pointer; }
+.thought { margin-bottom: 1rem; font-size: .875rem; color: var(--muted); }
+.copy { margin-top: 1rem; font-size: .875rem; }
+.caret { display: inline-block; width: .7em; height: .7em; margin-left: .3em; border: 2px solid var(--accent); border-radius: 50%; animation: ring 1s var(--out) infinite; }
+@keyframes ring { from { scale: .3; } to { scale: 1.3; opacity: .2; } }
+
+#composer { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 1rem; }
+textarea { flex: 1 0 100%; min-height: 3.5rem; max-height: min(12rem, 30dvh); padding: .95rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; resize: none; field-sizing: content; }
+textarea::placeholder { color: var(--muted); }
+textarea:focus-visible { outline: 0; border-color: var(--accent); }
+#send { flex: 1; min-height: 3.5rem; }
+#attachment { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding-bottom: 1rem; font-size: .875rem; }
+#preview { height: 4rem; margin: 0; }
+#vision { flex: 1 1 8rem; }
+
+.sheet { position: fixed; inset: auto auto 0 0; width: var(--column); min-height: 24rem; max-height: 100dvh; padding: 1.5rem var(--pad); overflow: auto; border: 0; background: var(--slab); color: inherit; translate: 0; transition: translate .28s var(--out); }
+@starting-style { .sheet:popover-open { translate: 0 2rem; } }
+#sheet > * { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.5rem; padding: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; cursor: pointer; }
+input[type=checkbox] { appearance: none; width: 1.5rem; height: 1.5rem; border: 2px solid; border-radius: 50%; cursor: pointer; }
+input:checked { border: .5rem solid var(--accent); }
+label:has(:disabled) { color: var(--muted); }
+
+@media (max-width: 40rem), (max-width: 60rem) and (orientation: portrait) {
+  :root { --column: 100%; --strip: max(6rem, 18dvh); }
+  body { padding-top: 24dvh; }
+  [data-scene=ready], [data-scene=chat] { padding-top: var(--strip); }
+  [data-scene=chat] #slab { height: calc(100dvh - var(--strip)); }
 }
-.think input:checked { background: light-dark(#b43d05, var(--accent)); }
-.think input:checked::before { translate: .95rem; }
-.think:has(:disabled) { opacity: .7; }
-button, .suggest { min-height: 2.6rem; }
-button { display: inline-flex; gap: .45rem; align-items: center; justify-content: center; transition: background .16s, color .16s, border-color .16s, translate .18s var(--spring); }
-button svg { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
-#clear:hover:enabled, #tools:hover, #attach:hover:enabled, #remove:hover { background: var(--sunken); }
-#tools { border-color: transparent; }
-#scroll:has(#intro) { display: flex; flex-direction: column; padding-block: 1.5rem; }
-#intro { width: 100%; max-width: 34rem; text-align: center; margin: auto; }
-#chip { width: clamp(5.5rem,15vh,9rem); overflow: visible; display: block; margin: 0 auto 1.3rem; }
-#chip g { transition: translate .5s var(--spring); }
-body:has(#load:enabled:hover) #chip g { translate: 0 -7px; }
-body:has(#progress:not([hidden])) #chip g { animation: stack 1.6s ease-in-out infinite alternate; }
-@keyframes stack { to { translate: 0 -6px; } }
-h2 { font-size: clamp(1.8rem,4vw,2.65rem); letter-spacing: -.048em; font-weight: 670; margin-bottom: .85rem; }
-#pitch { max-width: 26rem; margin: auto; color: var(--muted); line-height: 1.6; text-wrap: pretty; }
-#load { padding-inline: 1.25rem; min-height: 3rem; border-radius: .8rem; color: #14171b; }
-#load:disabled { color: var(--muted); }
-#load:enabled:hover { background: light-dark(#ff8c54,#ff9e68); translate: 0 -1px; }
-#note { font-size: .8125rem; margin-top: .9rem; }
-#remove { font-size: .8125rem; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: .2em; }
-#alert { text-align: left; }
-#ideas { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: 1.5rem; }
-.suggest { color: var(--ink); background: var(--raised); font-size: .875rem; border: 1px solid var(--line); font-weight: 500; }
-.suggest:hover:enabled { background: var(--soft); border-color: var(--accent); }
-#composer { padding: .6rem; margin: 0 var(--column) max(1rem,env(safe-area-inset-bottom)); border: 1px solid var(--line); border-radius: 1.15rem; background: var(--raised); box-shadow: 0 5px 25px #0f20300a; grid-template-columns: auto minmax(0,1fr) auto; max-height: 55dvh; overflow-y: auto; }
-#composer:focus-within { border-color: var(--muted); }
-#input { border: 0; padding: .65rem .5rem; min-width: 0; width: 100%; max-height: min(12rem,30dvh); }
-#attach { border: none; }
-#send { min-width: 4.6rem; }
-#status { min-height: 0; padding: .5rem .55rem .1rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-#status:empty { display: none; }
-.question { border-radius: 1rem 1rem .25rem 1rem; background: var(--soft); border: none; }
-.answer { line-height: 1.68; }
-.answer::before { content: "Qwen3.5-2B"; color: var(--muted); display: block; margin-bottom: .4rem; font-size: .8125rem; font-weight: 600; }
-@media (prefers-reduced-motion:no-preference) {
-  @keyframes appear { from { translate: 0 6px; opacity: .7; } }
-  #intro, .question, .answer, #ideas, #mcp:popover-open { animation: appear .32s var(--spring); }
+@media (max-height: 34rem) {
+  :root { --strip: 3rem; }
+  [data-scene=chat] :is(h1, #figure) { display: none; }
 }
-@media (max-width: 34rem) {
-  header { gap: .35rem; padding: .65rem .8rem; flex-wrap: wrap; }
-  .mark { font-size: 1rem; gap: .4rem; }
-  .mark svg { width: 1.55rem; }
-  .think { margin-right: 0; gap: .35rem; font-size: .8rem; }
-  #tools, #clear { padding-inline: .5rem; font-size: .8125rem; }
-  header button svg { display: none; }
-  #composer { gap: .35rem; padding: .45rem; margin-inline: .65rem; }
-  #attach { padding-inline: .45rem; }
-  #detach { margin-left: auto; }
-  #attach span { position: absolute; clip-path: inset(50%); }
-  #send { min-width: 3.8rem; padding-inline: .6rem; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation: .48s var(--out); }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: none; }
+[data-change=scene] #slab { view-transition-name: slab; }
+[data-change=scene] #figure { view-transition-name: figure; }
+::view-transition-old(slab), ::view-transition-new(slab) { height: 100%; object-fit: cover; object-position: bottom; }
+::view-transition-old(figure), ::view-transition-new(figure) { width: auto; height: 100%; }
+[data-change=theme]::view-transition-new(root) {
+  animation: spread .9s var(--calm) both;
+  mask: radial-gradient(circle at var(--x) var(--y), #000 var(--reach), #0000 calc(var(--reach) + 1px) calc(var(--reach) + 5vmax), #000 calc(var(--reach) + 5vmax + 1px) calc(var(--reach) + 7vmax), #0000 calc(var(--reach) + 7vmax + 1px) calc(var(--reach) + 12vmax), #000 calc(var(--reach) + 12vmax + 1px) calc(var(--reach) + 13vmax), #0000 calc(var(--reach) + 13vmax + 1px));
 }
-@media (max-width: 23rem) {
-  .mark svg { display: none; }
-  header { padding-inline: .35rem; gap: .1rem; }
-}
-@media (max-height: 36rem) {
-  #chip { display: none; }
-  #scroll:has(#intro) { padding-block: .85rem; }
-  #start, #ideas { margin-top: .75rem; }
-}
-@media (forced-colors:active) { .think input { appearance: auto; } }
+@keyframes spread { from { --reach: -13vmax; } to { --reach: 145vmax; } }
+[data-still] *, [data-still] ::after { animation: none !important; transition: none !important; }
+@media (forced-colors: active) { input[type=checkbox] { appearance: auto; } button, textarea { border: 1px solid; } }
 </style>
 <script type="module">
 import { oldestKept, collect, neutral, looping } from './history.js'
+import { fill } from './water.js'
 import CHAT_TEMPLATE from './template.jinja'
 
 const $ = id => document.getElementById(id)
-const [scroll, log, intro, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
-  ['scroll', 'log', 'intro', 'input', 'send', 'status', 'think', 'clear', 'load', 'note', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach'].map($)
+const [scroll, log, slab, number, unit, sheet, water, theme, motion, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
+  ['scroll', 'log', 'slab', 'number', 'unit', 'sheet', 'water', 'theme', 'motion', 'input', 'send', 'status', 'think', 'clear', 'load', 'note', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach'].map($)
 
 const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js', 'sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG']
 const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm', 'sha384-gpCspoTTrMUTBk13S8xGvYKGsT0Ek7p7BoPVJsDuCzwU2fW8vWsUVgogpcpCWtv7']
@@ -305,10 +195,52 @@ const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2,
 const engine = {}
 
 let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, busy = false, halted = false, rounds = 0
-let turns = [], selection = 0
+let turns = [], selection = 0, letters = 0, percent = 0, downloading = false
+
+const root = document.documentElement
+const system = matchMedia('(prefers-color-scheme: dark)'), reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const choice = {}
+try {
+  Object.assign(choice, JSON.parse(localStorage.look ?? '{}'))
+} catch {}
+const dark = () => choice.dark ?? system.matches
+const moving = () => choice.motion ?? !reduced.matches
+
+function dress() {
+  root.style.colorScheme = choice.dark === undefined ? '' : dark() ? 'dark' : 'light'
+  root.toggleAttribute('data-still', !moving())
+  theme.ariaPressed = dark()
+  motion.ariaPressed = moving()
+  pool?.wake()
+}
+
+function change(kind, update) {
+  if (!moving() || !document.startViewTransition || document.hidden) return update()
+  root.dataset.change = kind
+  const turn = document.startViewTransition(update)
+  turn.finished.finally(() => { delete root.dataset.change })
+  return turn.updateCallbackDone
+}
+
+const scene = name => { document.body.dataset.scene = name }
+
+function aim() {
+  const { innerWidth: w, innerHeight: h } = window, { right, top } = slab.getBoundingClientRect(), chat = document.body.dataset.scene === 'chat'
+  if (right > w * 0.7) return chat ? { x: 0.5, y: top / h * 0.5, horizon: -0.3 } : { x: 0.5, y: top / h * 0.74, horizon: 0.05 }
+  return { x: (1 + right / w) / 2, y: chat ? 0.56 : 0.66, horizon: chat ? 0.12 : 0.34 }
+}
+
+let pool
+try {
+  pool = fill(water, { aim, moving, dark })
+} catch {}
+
+function show(value, label) {
+  number.textContent = value
+  unit.textContent = label
+}
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
-const seconds = ms => `${(ms / 1000).toFixed(1)} s`
 const rate = perSecond => `${perSecond.toFixed(1)} tokens/s`
 const count = n => n === 1 ? '1 token' : `${n} tokens`
 const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`
@@ -329,6 +261,13 @@ function fail(title, text) {
   alert.hidden = false
   progress.hidden = true
   load.disabled = true
+}
+
+function word(piece, force) {
+  letters += piece.length
+  if (!/\s/.test(piece)) return
+  pool?.drop(force * (0.5 + Math.min(letters, 14) / 10), 3)
+  letters = 0
 }
 
 function prose(text) {
@@ -396,6 +335,7 @@ function render() {
   body.replaceChildren(...blocks(text))
   if (writing) {
     (body.lastChild ?? body).append(el('span', '', 'caret'))
+    if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
   } else if (text.trim()) copyButton(body, text)
   if (stick) scroll.scrollTop = scroll.scrollHeight
@@ -489,6 +429,7 @@ function refuse(text) {
   input.value = turn.text
   setAttached(turn.image ?? attachedImage)
   progress.hidden = true
+  show('', '')
   const range = new Range()
   const question = [...log.querySelectorAll('.question')].at(-1)
   range.setStartBefore(question)
@@ -496,13 +437,14 @@ function refuse(text) {
   for (const img of question.querySelectorAll('img')) URL.revokeObjectURL(img.src)
   range.deleteContents()
   answer = undefined
+  if (!log.childElementCount) scene('ready')
   setBusy(false)
   status.textContent = text
 }
 
 function progressText({ prompt_progress: read, timings }) {
-  if (timings?.predicted_n > 1) return `Writing at ${rate(timings.predicted_per_second)}`
-  if (read) return `Reading your message: ${read.processed - read.cache} of ${read.total - read.cache} tokens`
+  if (timings?.predicted_n > 1) return 'Writing'
+  if (read) return `Reading ${read.processed - read.cache} of ${read.total - read.cache} tokens`
 }
 
 async function stream(chunks) {
@@ -513,6 +455,8 @@ async function stream(chunks) {
       const delta = chunk.choices[0]?.delta
       answer.reasoning += delta?.reasoning_content ?? ''
       answer.text += delta?.content ?? ''
+      word(delta?.content ?? '', 1.7)
+      word(delta?.reasoning_content ?? '', 0.6)
       if (performance.now() - answer.checked > LOOP_CHECK_MS) {
         answer.checked = performance.now()
         const end = looping(answer.text)
@@ -526,6 +470,7 @@ async function stream(chunks) {
       finish = chunk.choices[0]?.finish_reason ?? finish
       timings = chunk.timings ?? timings
       answer.status = progressText(chunk) ?? answer.status
+      if (timings?.predicted_n > 1) answer.speed = timings.predicted_per_second
       answer.frame ||= requestAnimationFrame(render)
     }
   } catch (error) {
@@ -534,9 +479,9 @@ async function stream(chunks) {
   return { timings, finish }
 }
 
-function summary({ predicted_n, predicted_per_second, prompt_n, prompt_per_second, cache_n }, finish) {
+function summary({ predicted_n, prompt_n, prompt_per_second, cache_n }, finish) {
   const cut = finish === 'length' ? `Cut at ${predicted_n} tokens. ` : ''
-  return `${cut}${count(predicted_n)} at ${rate(predicted_per_second)}, read ${count(prompt_n)} at ${rate(prompt_per_second)}. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
+  return `${cut}Wrote ${count(predicted_n)}, read ${count(prompt_n)} at ${rate(prompt_per_second)}. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
 }
 
 async function useTools(calls) {
@@ -597,7 +542,6 @@ function failed(error) {
   setBusy(false)
   input.disabled = send.disabled = attach.disabled = true
   status.textContent = ''
-  scroll.append(alert)
   fail('The model crashed.', `${firstLine(error)}. Reload the page.`)
 }
 
@@ -615,6 +559,7 @@ async function see() {
   })
   controller.signal.throwIfAborted()
   progress.hidden = true
+  show('', '')
   status.textContent = 'Reading your message'
 }
 
@@ -632,11 +577,10 @@ async function begin(text, image) {
   ask()
 }
 
-function submit() {
+async function submit() {
   if (busy) return stop()
   const text = input.value.trim(), image = attachedImage
   if (!text && !image) return
-  intro.remove()
   input.value = ''
   setAttached()
   halted = false
@@ -644,23 +588,29 @@ function submit() {
   controller = new AbortController()
   const question = el('p', text, 'question')
   if (image) question.prepend(Object.assign(document.createElement('img'), { src: URL.createObjectURL(image), alt: 'Your image' }))
-  log.append(question)
-  scroll.scrollTop = scroll.scrollHeight
   setBusy(true)
+  const lay = () => {
+    show('', '')
+    scene('chat')
+    log.append(question)
+    scroll.scrollTop = scroll.scrollHeight
+  }
+  if (log.childElementCount) lay()
+  else await change('scene', lay)
+  pool?.drop(3, 4, { rings: 3 })
   status.textContent = 'Reading your message'
   turns.push({ text, image, messages: [], tokens: 0 })
   begin(text, image)
 }
 
 function downloaded({ loaded, total }) {
-  if (!total) {
-    status.textContent = megabytes(loaded)
-    return
-  }
-  progress.value = loaded / total
-  if (!busy && !load.hidden) load.textContent = loaded < total ? 'Downloading · ' + Math.floor(100 * loaded / total) + '%' : 'Loading model…'
-  if (loaded < total) status.textContent = `${megabytes(loaded)} of ${megabytes(total)}`
-  else if (!busy) status.textContent = 'Loading the model'
+  downloading = loaded < total
+  progress.value = loaded / (total || 1)
+  if (downloading) total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${megabytes(total)}`)
+  const now = Math.floor(100 * progress.value)
+  if (now !== percent) pool?.drop(4, 3, { turn: now / 100 })
+  percent = now
+  if (!busy) status.textContent = downloading ? 'Downloading. Keep this tab open.' : 'Starting the model'
 }
 
 async function room() {
@@ -678,27 +628,38 @@ async function loadModel(mmprojUrl) {
 
 async function start(mmprojUrl) {
   load.disabled = remove.disabled = true
+  downloading = false
   progress.value = 0
   alert.hidden = true
   progress.hidden = false
-  load.textContent = 'Loading model…'
-  status.textContent = 'Loading the model'
-  const started = performance.now()
+  status.textContent = 'Starting the model'
+  const started = performance.now(), passed = () => ((performance.now() - started) / 1000).toFixed(1)
+  const ticking = setInterval(() => { if (!downloading) show(passed(), 's to start') }, 100)
   try {
     await loadModel(mmprojUrl)
   } catch (error) {
+    clearInterval(ticking)
+    scene('first')
+    show('1.21 GB', '')
+    note.after(remove)
+    status.textContent = ''
     fail('The model did not load.', firstLine(error))
     load.textContent = 'Try again'
     load.disabled = remove.disabled = false
     return
   }
-  progress.hidden = load.hidden = true
-  $('ideas').hidden = false
-  note.textContent = gpu ? 'Model ready · WebGPU available' : 'Model ready · CPU'
-  remove.disabled = remove.hidden = input.disabled = send.disabled = attach.disabled = false
+  clearInterval(ticking)
+  sheet.lastElementChild.before(remove)
+  progress.hidden = true
+  await change('scene', () => {
+    scene('ready')
+    show(passed(), 's to start')
+  })
+  pool?.drop(2, 4, { hoop: true })
+  remove.disabled = input.disabled = send.disabled = attach.disabled = false
   input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
-  status.textContent = `Ready in ${seconds(performance.now() - started)}.${gpu ? '' : ` No usable GPU: the processor runs the model on ${threads}, so answers come slowly.`}`
+  status.textContent = `The model is ready.${gpu ? '' : ` No usable GPU: the processor runs the model on ${threads}, so answers come slowly.`}`
 }
 
 async function boot() {
@@ -719,10 +680,11 @@ async function boot() {
     return fail('This browser gives the page no storage, for example in a private window.', firstLine(error))
   }
   gpu = !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
-  if (!gpu) note.textContent = 'No compatible GPU found. Replies will be slower on the CPU.'
+  if (!gpu) note.prepend('This browser gives the page no usable GPU, so answers will come slowly. ')
+  if (engineFile() === COMPAT) $('engine').textContent = '3.6 MB'
   load.disabled = false
   if (!cached) return
-  remove.hidden = false
+  scene('waking')
   start(cached.mmprojUrl)
 }
 
@@ -732,7 +694,7 @@ input.addEventListener('keydown', e => {
   e.preventDefault()
   if (!busy) submit()
 })
-addEventListener('keydown', e => { if (e.key === 'Escape' && busy && !document.querySelector('#mcp:popover-open')) stop() })
+addEventListener('keydown', e => { if (e.key === 'Escape' && busy && !document.querySelector(':popover-open')) stop() })
 input.addEventListener('paste', e => {
   const file = [...e.clipboardData.files].find(file => file.type.startsWith('image/'))
   if (!file) return
@@ -751,6 +713,7 @@ addEventListener('drop', e => {
 })
 attach.addEventListener('click', () => picker.click())
 picker.addEventListener('change', () => {
+  sheet.hidePopover()
   attachImage(picker.files[0])
   picker.value = ''
 })
@@ -780,83 +743,104 @@ remove.addEventListener('click', async () => {
   }
   location.reload()
 })
-$('ideas').addEventListener('click', event => {
-  if (!event.target.matches('button')) return
-  input.setRangeText(event.target.textContent, input.selectionStart, input.selectionEnd, 'end')
-  input.focus()
-})
-clear.addEventListener('click', () => {
+clear.addEventListener('click', () => change('scene', () => {
+  sheet.hidePopover()
   turns = []
   input.value = ''
   setAttached()
   for (const img of log.querySelectorAll('img')) URL.revokeObjectURL(img.src)
   log.replaceChildren()
-  scroll.prepend(intro)
+  scene('ready')
+  show('', '')
   clear.disabled = true
-  scroll.scrollTop = 0
   answer = undefined
   status.textContent = ''
   input.focus()
+}))
+sheet.addEventListener('toggle', ({ newState }) => {
+  const { activeElement } = document
+  if (newState === 'closed' && (activeElement === document.body || activeElement.closest('.sheet'))) input.focus()
 })
+theme.addEventListener('click', () => {
+  const { x, y, width } = theme.getBoundingClientRect()
+  root.style.setProperty('--x', `${x + width / 2}px`)
+  root.style.setProperty('--y', `${y + width / 2}px`)
+  change('theme', () => {
+    choice.dark = !dark()
+    keep()
+  })
+})
+motion.addEventListener('click', () => {
+  choice.motion = !moving()
+  keep()
+})
+function keep() {
+  dress()
+  try {
+    localStorage.look = JSON.stringify(choice)
+  } catch {}
+}
+system.addEventListener('change', dress)
+reduced.addEventListener('change', dress)
+input.addEventListener('input', () => pool?.drop(0.1, 2.5))
+let trail = [0, 0]
+for (const [kind, gap, force, size] of [['pointermove', 48, 0.12, 3], ['pointerdown', 0, 0.8, 6]]) {
+  addEventListener(kind, ({ target, clientX: x, clientY: y }) => {
+    if (target !== water && target !== document.body || Math.hypot(x - trail[0], y - trail[1]) < gap) return
+    trail = [x, y]
+    pool?.drop(force, size, { at: { x: x / innerWidth, y: y / innerHeight } })
+  }, { passive: true })
+}
 
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
   mcp.panel($('tools'))
 }, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page.` }), { once: true })
 
+dress()
 boot()
+setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(5, 3.4) }, 900)
 </script>
 </head>
-<body>
-<header>
-  <h1 class="mark"><svg aria-hidden="true" viewBox="0 0 32 32"><rect width="32" height="32" rx="9" fill="#ff7939"/><path d="m7 13 9-5 9 5-9 5zM7 18l9 5 9-5" stroke="#181a1d" fill="none" stroke-width="2.4" stroke-linejoin="round"/></svg>llm.wasm</h1>
-  <label class="think"><input type="checkbox" id="think"> Think first</label>
-  <button id="tools"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0"/></svg>Tools</button>
-  <button id="clear" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M4 12h16"/></svg>New chat</button>
-</header>
-<main id="scroll" tabindex="0">
-  <section id="intro">
-    <svg id="chip" aria-hidden="true" viewBox="0 0 152 126" fill="var(--raised)" stroke="var(--ink)" stroke-width="1.65" stroke-linejoin="round">
-      <defs>
-        <path id="layer" d="M18 33 76 3l58 30v9L76 72 18 42zM18 33l58 30 58-30M76 63v9"/>
-        <path id="pins" d="M25 42v4m7-1v5m7-1v4m7 0v4m7 0v4m7-1v4m7-1v5"/>
-      </defs>
-      <path d="M8 90l68 35 68-35-68-35z" fill="var(--line)" stroke="none"/>
-      <use href="#layer" y="46"/><use href="#pins" y="46"/>
-      <g>
-        <use href="#layer" y="24"/><use href="#pins" y="24"/>
-        <g>
-          <use href="#layer" fill="var(--accent)"/>
-          <path d="m43 33 33-17 33 17-33 17z" fill="var(--ink)" stroke="none"/>
-          <path d="m66 33 10-5 10 5-10 5z" fill="var(--accent)" stroke="none"/>
-          <use href="#pins"/>
-        </g>
-      </g>
-    </svg>
-    <h2>Chat with AI locally</h2>
-    <p id="pitch">Qwen3.5-2B runs here. Messages and images stay on your device unless you use external tools.</p>
-    <div id="start">
-      <button id="load" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download model · 1.21 GB</button>
-      <p id="note">Saved in this browser. The chat clears on reload.</p>
-      <button id="remove" hidden>Remove the downloaded model</button>
-    </div>
-    <div id="ideas" hidden>
-      <button class="suggest">Explain WebAssembly</button>
-      <button class="suggest">Help me draft an email</button>
-    </div>
-    <div id="alert" role="alert" hidden></div>
-  </section>
-  <div id="log" role="log" aria-label="Conversation"></div>
-</main>
-<button id="latest" hidden>↓ Latest reply</button>
-<form id="composer" aria-label="Message">
-  <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
-  <button type="button" id="attach" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5q0-2 2-2h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0"/></svg><span>Image</span></button>
-  <input type="file" id="picker" accept="image/*" hidden>
-  <textarea id="input" aria-label="Message" rows="1" placeholder="Message" disabled></textarea>
-  <button type="submit" id="send" disabled>Send</button>
-  <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
+<body data-scene="first">
+<canvas id="water" aria-hidden="true" hidden></canvas>
+<main id="slab">
+  <h1>llm.wasm <span>Qwen3.5-2B</span></h1>
+  <div id="scroll" tabindex="0"><div id="log" role="log" aria-label="Conversation"></div></div>
+  <button id="latest" hidden>Latest reply</button>
+  <p id="figure"><b id="number">1.21 GB</b><span id="unit"></span></p>
   <p id="status" aria-live="polite"></p>
-</form>
+  <div id="alert" role="alert" hidden></div>
+  <section id="intro">
+    <p>A language model that runs in this tab, on your own device. Your messages stay here unless you connect a tool server.</p>
+    <table>
+      <tr><th scope="row">Model<small>Qwen3.5-2B, from Hugging Face</small></th><td>1.21 GB</td></tr>
+      <tr><th scope="row">Engine<small>wllama 4.0.0, from jsDelivr</small></th><td id="engine">2.4 MB</td></tr>
+      <tr><th scope="row">Image reader<small>Only when you send the first image</small></th><td>668 MB</td></tr>
+    </table>
+    <button id="load" disabled>Download and start</button>
+    <p id="note">The files stay in this browser until you remove them. The chat ends when you close the tab. A model this small makes mistakes.</p>
+  </section>
+  <form id="composer" aria-label="Message">
+    <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
+    <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question" disabled></textarea>
+    <button type="button" id="options" popovertarget="sheet">Options</button>
+    <button type="submit" id="send" disabled>Send</button>
+  </form>
+  <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
+</main>
+<div id="sheet" class="sheet" popover role="dialog" aria-label="Options">
+  <label>Think first <input type="checkbox" id="think"></label>
+  <button id="attach" disabled>Add an image</button>
+  <button id="tools">Tools</button>
+  <button id="clear" disabled>New chat</button>
+  <button id="remove">Remove the downloaded model</button>
+  <button popovertarget="sheet" popovertargetaction="hide">Close</button>
+</div>
+<input type="file" id="picker" accept="image/*" hidden>
+<div id="switches">
+  <button id="motion" aria-label="Motion"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><circle cx="10" cy="10" r="8.5"/></svg></button>
+  <button id="theme" aria-label="Dark theme"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path fill="currentColor" d="M10 1.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
+</div>
 </body>
 </html>

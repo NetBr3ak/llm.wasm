@@ -85,18 +85,20 @@ async function run({ function: { name, arguments: json } }, signal) {
 }
 
 const STYLE = `
-#mcp { width: min(32rem, 100% - 2rem); margin: min(4rem, 8dvh) auto auto; max-height: 84dvh; overflow: auto; overflow-wrap: anywhere; padding: 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--ink); }
-#mcp::backdrop { background: oklch(0 0 0 / 0.3); }
-#mcp .close { float: right; padding: 0 .65rem; background: var(--sunken); color: var(--ink); }
-#mcp div { clear: both; display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; }
-#mcp input { flex: 1 1 12rem; min-width: 0; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
-#mcp p, #servers { margin-top: 0.6rem; font-size: 0.875rem; color: var(--muted); }
-#servers { padding-left: 1.1rem; }
-#servers button { margin-left: 0.3rem; padding: 0.15rem 0.6rem; font-size: 0.875rem; background: none; border-color: var(--line); color: var(--ink); }
-#servers button:hover { background: var(--bg); }
+#mcp { overflow-wrap: anywhere; }
+#mcp:popover-open { display: flex; flex-direction: column; }
+#mcp label { font-weight: 600; }
+#mcp div { display: flex; margin-top: 1rem; }
+#mcp input { flex: 1 1 0; min-width: 0; padding: .5rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; }
+#mcp input:focus-visible { outline: 0; border-color: var(--accent); }
+#mcp div button { background: var(--accent); color: var(--on); }
+#mcp p { margin: 1rem 0; color: var(--muted); }
+#servers { margin-bottom: 1rem; padding: 0; list-style: none; }
+#servers li { padding: 1rem 0; border-top: 1px solid var(--line); }
+#mcp .close { width: 100%; margin-top: auto; }
 .answer:has(> details[hidden]):has(> div:empty) { display: none; }
-.tool { color: var(--muted); font-size: 0.875rem; }
-.tool pre { margin-top: 0.4rem; max-height: 12rem; }`
+.tool { margin-top: 1rem; color: var(--muted); font-size: .875rem; }
+.tool pre { margin-top: .5rem; max-height: 12rem; }`
 
 export async function use(calls, signal) {
   const results = await Promise.all(calls.map(call => run(call, signal).catch(error => `Error: ${error.message}`)))
@@ -110,18 +112,17 @@ export async function use(calls, signal) {
 export function panel(button) {
   const form = document.createElement('form')
   form.id = 'mcp'
+  form.className = 'sheet'
   form.popover = 'auto'
   form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<button type="button" class="close" aria-label="Close tools">×</button><label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul>'
+  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
   const submit = form.querySelector('div button')
   const hint = note.textContent
   let connecting
-  form.querySelector('.close').onclick = () => {
-    form.hidePopover()
-    button.focus()
-  }
+  form.querySelector('.close').onclick = () => form.hidePopover()
+  form.ontoggle = e => { if (e.newState === 'closed') button.focus() }
   form.onbeforetoggle = e => {
     if (e.newState !== 'closed' || !connecting) return
     connecting.abort()
