@@ -56,7 +56,11 @@ main { position: relative; display: flex; flex-direction: column; justify-conten
 main > * { pointer-events: auto; }
 #slab { position: relative; container-type: inline-size; padding: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom)); background: var(--slab); }
 h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(var(--title), 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
-#intro p { margin: 1.25rem 0 1.5rem; max-width: 34em; text-wrap: pretty; }
+#intro p { margin: 1rem 0; max-width: 34em; text-wrap: pretty; }
+#download-note { margin: .625rem 0; }
+#ideas { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+#ideas button { padding-inline: .75rem; font-size: .875rem; }
+body:not([data-scene=ready]) #ideas, #slab:has(#alert:not([hidden])) #ideas { display: none; }
 #more { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; margin: .75rem 0 -.75rem; }
 #more a { color: inherit; }
 details[open] { width: 100%; }
@@ -101,7 +105,7 @@ progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 #alert p { margin: 1rem 0 1.5rem; overflow-wrap: anywhere; }
 
-body:not([data-scene=first]) :is(#intro, #load, #more), :is([data-scene=first], [data-scene=loading]) #composer, body:not([data-scene=chat]) #scroll, #alert:not([hidden]) ~ :is(#load, #composer), #intro:has(~ #alert:not([hidden])) { display: none; }
+body:not([data-scene=first]) :is(#intro, #load, #more, #download-note), :is([data-scene=first], [data-scene=loading]) #composer, body:not([data-scene=chat]) #scroll, #alert:not([hidden]) ~ :is(#load, #composer, #download-note), #intro:has(~ #alert:not([hidden])) { display: none; }
 :is([data-scene=ready], [data-scene=chat]) #slab { padding-top: 1.25rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
 [data-scene=chat] main { height: 100dvh; padding-top: var(--bar); justify-content: space-between; gap: 1rem; }
 [data-scene=chat] h1 { width: var(--column); border-bottom: 1px solid var(--line); }
@@ -642,7 +646,7 @@ function downloaded({ loaded, total }) {
   const now = Math.floor(100 * progress.value)
   if (now !== percent) pool?.drop(rest(), 4, 3, { turn: now / 100 })
   percent = now
-  if (!busy) status.textContent = downloading ? 'Downloading. Keep this tab open.' : 'Starting the model'
+  if (!busy) status.textContent = downloading ? 'Downloading Qwen3.5-2B. Keep this tab open.' : 'Starting Qwen3.5-2B'
 }
 
 async function room() {
@@ -659,12 +663,13 @@ async function loadModel(mmprojUrl) {
 }
 
 async function start(mmprojUrl) {
+  scene('loading')
   remove.disabled = true
   downloading = false
-  progress.value = 0
+  progress.removeAttribute('value')
   alert.hidden = true
   progress.hidden = false
-  status.textContent = 'Starting the model'
+  status.textContent = 'Starting Qwen3.5-2B'
   try {
     await loadModel(mmprojUrl)
   } catch (error) {
@@ -680,7 +685,7 @@ async function start(mmprojUrl) {
   remove.disabled = input.disabled = send.disabled = attach.disabled = false
   input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
-  status.textContent = `The model is ready.${gpu ? '' : ` The processor runs the model on ${threads}, so answers come slowly.`}`
+  status.textContent = gpu ? 'Qwen3.5-2B is ready on this device.' : `Qwen3.5-2B is ready on the processor (${threads}).`
 }
 
 async function download() {
@@ -716,10 +721,9 @@ async function boot() {
   gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
   if (!gpu) $('slow').textContent = ' This browser runs the model on the processor, so answers will come slowly.'
   if (engineFile() === COMPAT) $('engine').textContent = '3.6 MB'
+  if (cached) return start(cached.mmprojUrl)
+  status.textContent = ''
   load.disabled = false
-  if (!cached) return
-  scene('ready')
-  start(cached.mmprojUrl)
 }
 
 $('composer').addEventListener('submit', e => { e.preventDefault(); submit() })
@@ -756,6 +760,12 @@ detach.addEventListener('click', () => {
   input.focus()
 })
 load.addEventListener('click', download)
+$('ideas').addEventListener('click', ({ target }) => {
+  const prompt = target.closest('button')?.dataset.prompt
+  if (!prompt || input.disabled) return
+  input.setRangeText(input.value ? '\n\n' + prompt : prompt, input.value.length, input.value.length, 'end')
+  input.focus()
+})
 async function forget() {
   sheet.hidePopover()
   remove.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
@@ -851,9 +861,10 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(
       <p>The language model runs in this tab. Your messages stay here unless you connect a tool server. A model this small makes mistakes.<span id="slow"></span></p>
     </div>
     <p id="figure"><b id="number"></b><span id="unit"></span></p>
-    <p id="status" aria-live="polite"></p>
+    <p id="status" role="status">Checking browser support…</p>
     <div id="alert" role="alert" hidden></div>
     <button id="load" disabled>Download 1.21 GB and start</button>
+    <small id="download-note">Download once. This browser can reopen the model from its local copy. Image questions need a separate download.</small>
     <div id="more">
       <details id="files">
         <summary>What is downloaded</summary>
@@ -865,6 +876,11 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(
         <p>The files stay in this browser until you remove them. The chat ends when you close the tab.</p>
       </details>
       <a href="https://github.com/NetBr3ak/llm.wasm">Source code</a>
+    </div>
+    <div id="ideas" role="group" aria-label="Example prompts">
+      <button type="button" data-prompt="Explain how a solar panel works in three sentences.">Explain a concept</button>
+      <button type="button" data-prompt="Draft a short email to reschedule a meeting from Tuesday to Thursday.">Draft an email</button>
+      <button type="button" data-prompt="Make a checklist for preparing a two-day trip.">Make a checklist</button>
     </div>
     <form id="composer" aria-label="Message">
       <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
