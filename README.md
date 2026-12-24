@@ -4,15 +4,15 @@
 
 Ask a question and a language model answers on your own device, in a browser tab. The model is Qwen3.5-2B (Alibaba Qwen).
 
-The page is made for https://netbr3ak.github.io/llm.wasm/, a static host that sends no COOP and no COEP header, so there wllama has one processor thread (measured below). On 2026-12-24 that address still leads to this repository. `npm start` runs the same page on your computer, with both headers.
+The page lives at https://netbr3ak.github.io/llm.wasm/, a static host that sends no COOP and no COEP header, so there wllama has one processor thread (measured below). `npm start` runs the same page on your computer, with both headers.
 
-The page is one HTML file, `dist/index.html`: 43,775 bytes, 16,616 bytes with gzip and 14,752 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-24). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 44,229 bytes, 16,775 bytes with gzip and 14,898 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-24). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
 What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download 1.21 GB and start, and the vision part only with the first image:
 
 | File | From | Size |
 |---|---|---|
-| The page | the host, or your computer with `npm start` | 43,775 bytes |
+| The page | the host, or your computer with `npm start` | 44,229 bytes |
 | wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 17,641,894 bytes, 3,535,742 sent with Brotli |
@@ -88,7 +88,7 @@ The window is still water, seen from straight above. Two opaque blocks float in 
 
 `water.js` solves the wave equation on a 384 by 384 field in half-float textures, 120 steps a second, with a nine-point stencil that keeps the rings round and an edge that lets them leave. A second shader reads the slope of that field with a cubic filter, so the rings stay smooth at any size, and lights it: one broad soft sky, a dark side, and a narrow bright side whose lightness ends at 80%. Where a drop has just hit, the light is dimmed, so the eye goes to the ring and not to the splash. It draws at most 2.1 million pixels, 30 frames a second, and every frame for a moment after a resize or a theme change. It times two frames before it starts and lowers the resolution, or gives up, on a slow graphics chip. It draws nothing in a hidden tab. Without WebGL2 or `EXT_color_buffer_float`, CSS gradients draw still rings in its place.
 
-The two switches in the corner set the motion and the theme. The system settings (`prefers-reduced-motion`, `prefers-color-scheme`) decide first, then the switch, which the page keeps in `localStorage` under `look`. With motion off, the water is one still picture with its rings.
+The two switches in the corner set the motion and the theme. The system settings (`prefers-reduced-motion`, `prefers-color-scheme`) decide first, then the switch. The page keeps the choice in `localStorage` as `llm:motion` (`on` or `off`) and `llm:theme` (`light` or `dark`), because every page of netbr3ak.github.io shares one storage. With motion off, the water is one still picture with its rings.
 
 Cost for the model on the Mac M2, 2026-12-24, on the plain host below, the same question, a pause of 45 s between page loads: 20.3 and 20.2 tokens/s with the water moving, 20.2 and 20.6 with it stopped. That is inside the spread between runs of one setting.
 

@@ -1,6 +1,6 @@
 # llm.wasm
 
-Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wllama 4.0.0 (llama.cpp in WebAssembly, WebGPU when the browser has it), no framework. Public repository `NetBr3ak/llm.wasm`, with a paused Vercel project (`llm-wasm`): a push to `main` publishes nothing. The page is made for https://netbr3ak.github.io/llm.wasm/ (branch `gh-pages`), a host without COOP and COEP. Run it with `npm start`. README has the design and the measured numbers (each with method and date).
+Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wllama 4.0.0 (llama.cpp in WebAssembly, WebGPU when the browser has it), no framework. Public repository `NetBr3ak/llm.wasm`, with a paused Vercel project (`llm-wasm`): a push to `main` publishes nothing. The page lives at https://netbr3ak.github.io/llm.wasm/ (branch `gh-pages`), a host without COOP and COEP. Run it with `npm start`. README has the design and the measured numbers (each with method and date).
 
 ## Commands
 
