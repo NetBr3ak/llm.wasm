@@ -29,6 +29,7 @@
   --side: 3rem;
   --pad: clamp(1.25rem, 2.6vw, 2.5rem);
   --column: min(100%, max(34rem, 46vw), 44rem);
+  --title: 4.25rem;
   color-scheme: light dark;
 }
 @media (max-width: 40rem) { :root { --bar: 3.25rem; --side: 0px; --pad: min(1.25rem, 6.25vw); } }
@@ -54,8 +55,8 @@ svg { width: 1.25rem; margin: auto; vertical-align: middle; fill: none; stroke: 
 main { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: var(--column); min-height: 100dvh; padding: calc(var(--bar) + 20svh) 0 var(--side); pointer-events: none; }
 main > * { pointer-events: auto; }
 #slab { position: relative; container-type: inline-size; padding: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom)); background: var(--slab); }
-h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(4.25rem, 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
-#intro p { margin: 1.25rem 0 1.5rem; max-width: 34rem; text-wrap: pretty; }
+h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(var(--title), 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
+#intro p { margin: 1.25rem 0 1.5rem; max-width: 34em; text-wrap: pretty; }
 #more { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; margin: .75rem 0 -.75rem; }
 #more a { color: inherit; }
 details[open] { width: 100%; }
@@ -112,7 +113,7 @@ body:not([data-scene=first]) :is(#intro, #load, #more), :is([data-scene=first], 
 .question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
 .prose, .thought > div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer > div > * + * { margin-top: 1rem; }
-pre, code { font: .875rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
+pre, code { font: .875em/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
 pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
 summary { width: fit-content; cursor: pointer; }
@@ -140,6 +141,10 @@ input[type=checkbox] { appearance: none; width: 1.5rem; height: 1.5rem; border: 
 input:checked { border: .5rem solid var(--accent); }
 label:has(:disabled) { color: var(--muted); }
 
+@media (min-width: 100.01rem) {
+  :root { --column: min(46vw, 54rem); --title: 5.25rem; }
+  #intro, #load, #scroll, #composer { font-size: 1.375rem; }
+}
 @media (max-height: 34rem) { .busy #number { font-size: 1rem; } }
 
 ::view-transition { pointer-events: none; }
