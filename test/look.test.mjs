@@ -52,3 +52,9 @@ test('the switch and the system can both stop the motion', () => {
   assert.match(html, /\[data-still\][^{]*\{animation:none!important;transition:none!important\}/)
   assert.match(body, /<button id="motion" aria-label="Motion">/)
 })
+
+test('the stored choices carry the name of the page, because the whole host shares one storage', () => {
+  const uses = html.match(/localStorage[^;,})]*/g)
+  assert.ok(uses.length >= 3)
+  for (const use of uses) assert.match(use, /^localStorage\[["'`]llm:/)
+})
