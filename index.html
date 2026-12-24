@@ -56,8 +56,9 @@ main > * { pointer-events: auto; }
 #slab { position: relative; container-type: inline-size; padding: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom)); background: var(--slab); }
 h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(4.25rem, 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
 #intro p { margin: 1.25rem 0 1.5rem; max-width: 34rem; text-wrap: pretty; }
-#more { position: relative; margin: .75rem 0 -.75rem; }
-#more a { position: absolute; top: 0; right: 0; color: inherit; }
+#more { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 1rem; margin: .75rem 0 -.75rem; }
+#more a { color: inherit; }
+details[open] { width: 100%; }
 :is(#more a, #more summary) { line-height: 2.75rem; }
 table { width: 100%; margin: .25rem 0 1rem; border-collapse: collapse; }
 td, th { padding: .6rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
@@ -780,7 +781,10 @@ theme.addEventListener('click', () => {
   const at = middle(theme)
   root.style.setProperty('--x', `${at.x}px`)
   root.style.setProperty('--y', `${at.y}px`)
+const main = document.querySelector('main')
+sheet.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'closed') main.inert = false })
   change('theme', () => {
+  main.inert = newState === 'open'
     choice.dark = !dark()
     keep()
   })
@@ -811,7 +815,10 @@ for (const [kind, gap, force, size] of [['pointermove', 48, 0.12, 3], ['pointerd
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
   mcp.panel($('tools'))
-}, error => { status.textContent = `The tools did not load: ${error.message}. Reload the page.` }), { once: true })
+}, error => {
+  sheet.hidePopover()
+  status.textContent = `The tools did not load: ${error.message}. Reload the page.`
+}), { once: true })
 
 dress()
 boot()
