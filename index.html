@@ -201,13 +201,14 @@ const root = document.documentElement
 const system = matchMedia('(prefers-color-scheme: dark)'), reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const choice = {}
 try {
-  Object.assign(choice, JSON.parse(localStorage.look ?? '{}'))
+  choice.theme = localStorage['llm:theme']
+  choice.motion = localStorage['llm:motion']
 } catch {}
-const dark = () => choice.dark ?? system.matches
-const moving = () => choice.motion ?? !reduced.matches
+const dark = () => choice.theme ? choice.theme === 'dark' : system.matches
+const moving = () => choice.motion ? choice.motion === 'on' : !reduced.matches
 
 function dress() {
-  root.style.colorScheme = choice.dark === undefined ? '' : dark() ? 'dark' : 'light'
+  root.style.colorScheme = choice.theme ?? ''
   root.toggleAttribute('data-still', !moving())
   theme.ariaPressed = dark()
   motion.ariaPressed = moving()
@@ -227,7 +228,9 @@ root.addEventListener('click', async ({ target, clientX, clientY }) => {
   if (!turn || target !== root) return
   turn.skipTransition()
   await turn.finished
-  document.elementFromPoint(clientX, clientY)?.closest('button')?.click()
+  const control = document.elementFromPoint(clientX, clientY)?.closest('a, button, label, summary, textarea')
+  control?.focus()
+  control?.click()
 })
 
 const scene = name => { document.body.dataset.scene = name }
@@ -778,7 +781,10 @@ clear.addEventListener('click', () => change('scene', () => {
   status.textContent = ''
   input.focus()
 }))
+const main = document.querySelector('main')
+sheet.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'closed') main.inert = false })
 sheet.addEventListener('toggle', ({ newState }) => {
+  main.inert = newState === 'open'
   const { activeElement } = document
   if (newState === 'closed' && (activeElement === document.body || activeElement.closest('.sheet'))) input.focus()
 })
@@ -786,23 +792,19 @@ theme.addEventListener('click', () => {
   const at = middle(theme)
   root.style.setProperty('--x', `${at.x}px`)
   root.style.setProperty('--y', `${at.y}px`)
-const main = document.querySelector('main')
-sheet.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'closed') main.inert = false })
   change('theme', () => {
-  main.inert = newState === 'open'
-    choice.dark = !dark()
-    keep()
+    keep('theme', dark() ? 'light' : 'dark')
   })
   pool?.drop(at, 4, 4)
 })
 motion.addEventListener('click', () => {
-  choice.motion = !moving()
-  keep()
+  keep('motion', moving() ? 'off' : 'on')
 })
-function keep() {
+function keep(name, value) {
+  choice[name] = value
   dress()
   try {
-    localStorage.look = JSON.stringify(choice)
+    localStorage[`llm:${name}`] = value
   } catch {}
 }
 system.addEventListener('change', dress)
