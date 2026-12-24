@@ -136,7 +136,7 @@ Image tokens, in a separate run with a 1,024 x 1,024 photo (load average 6 to 11
 
 ### A plain static host, 2026-12-24
 
-Question: does `dist/` work from a host that sends neither COOP nor COEP, such as GitHub Pages? Method: `python3 -m http.server` with the files under `/llm.wasm/`, Chrome through Playwright 1.64 (headless, `--use-angle=metal --enable-unsafe-webgpu`), an empty profile, Mac M2.
+Question: does `dist/` work from a host that sends neither COOP nor COEP, such as GitHub Pages? Method: `python3 -m http.server` with the files under `/llm.wasm/`, Chrome through Playwright 1.65.2 (headless, `--use-angle=metal --enable-unsafe-webgpu`), an empty profile, Mac M2.
 
 - It works. `crossOriginIsolated` was false, all three sources answered, and the page used WebGPU.
 - First visit, with the 1.21 GB download: ready 89.9 s after the press on this connection (the build before the water). Later visits from OPFS: 2.4 s.
