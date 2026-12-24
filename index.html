@@ -5,17 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>llm.wasm: a language model in a browser tab</title>
 <meta name="description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
-<link rel="canonical" href="https://llm-wasm.vercel.app/">
+<link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://llm-wasm.vercel.app/">
+<meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:title" content="llm.wasm: a language model in a browser tab">
 <meta property="og:description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
-<meta property="og:image" content="https://llm-wasm.vercel.app/og.png">
+<meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://llm-wasm.vercel.app/","applicationCategory":"DeveloperApplication"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23086365'/%3E%3Cg fill='none' stroke='%23fff' stroke-width='2.5'%3E%3Ccircle cx='16' cy='16' r='4'/%3E%3Ccircle cx='16' cy='16' r='10.5'/%3E%3C/g%3E%3C/svg%3E">
 <style>
-@property --reach { syntax: '<length>'; inherits: false; initial-value: 0px; }
 :root {
   --slab: light-dark(#fbfcfb, #060b0d);
   --sunken: light-dark(#e8efee, #121c1f);
@@ -26,44 +25,52 @@
   --on: light-dark(#fff, #03110f);
   --out: cubic-bezier(.16, 1, .3, 1);
   --calm: cubic-bezier(.65, 0, .35, 1);
-  --column: min(46rem, 52vw);
-  --pad: clamp(1.25rem, 3.4vw, 3rem);
+  --bar: 3.5rem;
+  --side: 3rem;
+  --pad: clamp(1.25rem, 2.6vw, 2.5rem);
+  --column: min(100%, max(34rem, 46vw), 44rem);
   color-scheme: light dark;
 }
+@media (max-width: 40rem) { :root { --bar: 3.25rem; --side: 0px; --pad: min(1.25rem, 6.25vw); } }
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 body {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  background: radial-gradient(ellipse 9% 4% at 76% 66%, #0000 94%, #fff9 95%, #0000), radial-gradient(ellipse 15% 7% at 76% 66%, #0000 96%, #fff6 97%, #0000), radial-gradient(ellipse 22% 10% at 76% 66%, #0000 97%, #fff4 98%, #0000), linear-gradient(light-dark(#a9bfc2, #04090b), light-dark(#e4eceb, #2b4548) 30%, light-dark(#c3d3d3, #1b3033) 30.2%, light-dark(#4f7f82, #04181c)) fixed;
+  padding: 0 var(--side);
+  background: repeating-radial-gradient(circle at 72% 42%, #0000 0 5.4rem, light-dark(#fff9, #9dd4) 5.5rem 5.6rem, #0000 5.7rem 6rem) fixed, linear-gradient(light-dark(#d3dfdd, #14393c), light-dark(#84a7a9, #04171b)) fixed;
   color: var(--ink);
   font: 1rem/1.6 system-ui, sans-serif;
 }
 canvas { position: fixed; inset: 0; width: 100%; height: 100lvh; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#slab {
-  position: relative;
-  container-type: inline-size;
-  display: flex;
-  flex-direction: column;
-  width: var(--column);
-  padding: 1.5rem var(--pad) max(1.5rem, env(safe-area-inset-bottom));
-  background: var(--slab);
-}
-h1 { display: flex; justify-content: space-between; font-size: 1rem; line-height: 1.6; }
-h1 span { font-weight: 400; color: var(--muted); }
-#figure { display: flex; align-items: baseline; gap: .12em; margin-left: -.05em; font-size: min(11rem, 27cqi); line-height: 1; letter-spacing: -.045em; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#number { font-weight: inherit; }
-#unit { font-size: 1rem; letter-spacing: 0; font-weight: 400; color: var(--muted); }
-#status { color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-#intro p { max-width: 34rem; text-wrap: pretty; }
-table { width: 100%; margin: 1.5rem 0; border-collapse: collapse; }
+header { position: fixed; inset: 0 var(--side) auto; z-index: 1; height: var(--bar); pointer-events: none; }
+header > * { background: var(--slab); pointer-events: auto; }
+h1 { width: fit-content; padding: 0 var(--pad); font-size: 1rem; line-height: var(--bar); }
+#switches { position: absolute; top: 0; right: 0; display: flex; }
+#switches button { width: min(3.75rem, 16vw); height: var(--bar); padding: 0; background: none; }
+svg { width: 1.25rem; margin: auto; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.5; }
+[data-still] .bars, html:not([data-still]) .play { display: none; }
+
+main { position: relative; display: flex; flex-direction: column; justify-content: flex-end; width: var(--column); min-height: 100dvh; padding: calc(var(--bar) + 20svh) 0 var(--side); pointer-events: none; }
+main > * { pointer-events: auto; }
+#slab { position: relative; container-type: inline-size; padding: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom)); background: var(--slab); }
+h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(4.25rem, 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
+#intro p { margin: 1.25rem 0 1.5rem; max-width: 34rem; text-wrap: pretty; }
+#more { position: relative; margin: .75rem 0 -.75rem; }
+#more a { position: absolute; top: 0; right: 0; color: inherit; }
+:is(#more a, #more summary) { line-height: 2.75rem; }
+table { width: 100%; margin: .25rem 0 1rem; border-collapse: collapse; }
 td, th { padding: .6rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
 td { padding-left: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 small { display: block; font-size: .875rem; color: var(--muted); }
+
+#figure { display: flex; align-items: baseline; gap: .5rem; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#number { font-size: 1rem; font-weight: 400; transition: .48s var(--out); }
+.busy #number, [data-scene=loading] #number { margin-left: -.04em; color: var(--ink); font-size: 3.5rem; font-weight: 600; letter-spacing: -.045em; }
+[data-scene=loading] #number { font-size: min(11rem, 30cqi); }
+#figure:has(b:empty) { display: none; }
+#status { color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+[data-scene=loading] #status { margin-top: 1rem; }
 
 button {
   position: relative;
@@ -83,31 +90,23 @@ button::after { content: ""; position: absolute; left: 50%; top: 50%; width: 110
 button:active:enabled { translate: 0 1px; }
 button:disabled { color: var(--muted); cursor: default; }
 @media (hover: hover) { button:hover:enabled::after { scale: 1; opacity: .5; transition: scale .9s var(--out), opacity .28s; } }
-#load, #send { background: var(--accent); color: var(--on); }
-#load { width: 100%; min-height: 4rem; text-align: left; }
-#load:disabled, #send:disabled { background: var(--sunken); color: var(--muted); }
-#note { margin-top: 1rem; font-size: .875rem; color: var(--muted); }
-#switches { position: fixed; top: 0; right: 0; z-index: 1; display: flex; }
-#switches button { width: 3rem; height: 3rem; padding: .9rem; background: var(--slab); }
-svg { display: block; width: 100%; fill: none; stroke: currentColor; stroke-width: 1.5; }
+:is(#load, #send, #alert button):enabled { background: var(--accent); color: var(--on); }
+#load, #alert button { width: 100%; min-height: 4rem; text-align: left; }
 
 progress { position: absolute; inset: 0 0 auto; width: 100%; height: 3px; border: 0; appearance: none; background: var(--line); }
 progress::-webkit-progress-bar { background: none; }
 progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
-#alert { margin: 1rem 0; padding: 1rem; background: light-dark(#7a1f12, #ffb4a3); color: light-dark(#fff, #250500); overflow-wrap: anywhere; }
+#alert p { margin: 1rem 0 1.5rem; overflow-wrap: anywhere; }
 
-body[data-scene=first] :is(h1 span, #composer), body:not([data-scene=first]) #intro, body:not([data-scene=chat]) #scroll { display: none; }
-#slab:has(> progress:not([hidden])) :is(#load, #note) { display: none; }
-[data-scene=first] #status:not(:empty) { margin-bottom: 1rem; }
-[data-scene=first] #figure { margin: 1.5rem 0 1.25rem -.05em; }
-[data-scene=chat] #slab { height: 100dvh; }
-[data-scene=chat] #figure { font-size: 3.5rem; margin-top: 1rem; }
-#figure:has(b:empty) { display: none; }
-#scroll { flex: 1; min-height: 0; margin: 1rem calc(-1 * var(--pad)) 0; padding: 0 var(--pad) 1.5rem; overflow-y: auto; }
-#latest { z-index: 1; align-self: flex-end; margin-bottom: -2.75rem; }
+body:not([data-scene=first]) :is(#intro, #load, #more), :is([data-scene=first], [data-scene=loading]) #composer, body:not([data-scene=chat]) #scroll, #alert:not([hidden]) ~ :is(#load, #composer), #intro:has(~ #alert:not([hidden])) { display: none; }
+:is([data-scene=ready], [data-scene=chat]) #slab { padding-top: 1.25rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+[data-scene=chat] main { height: 100dvh; padding-top: var(--bar); justify-content: space-between; gap: 1rem; }
+[data-scene=chat] h1 { width: var(--column); border-bottom: 1px solid var(--line); }
+#scroll { position: relative; min-height: 6rem; padding: .5rem var(--pad) 1.5rem; overflow-y: auto; background: var(--slab); }
+#latest { position: absolute; bottom: 100%; right: 0; background: var(--accent); color: var(--on); }
 
-.question { padding: 1.5rem 0 .75rem; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+.question { padding: 1.25rem 0 .75rem; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .question:not(:first-child) { margin-top: 1.5rem; border-top: 1px solid var(--line); }
 .question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
 .prose, .thought > div { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -122,44 +121,39 @@ summary { width: fit-content; cursor: pointer; }
 @keyframes ring { from { scale: .3; } to { scale: 1.3; opacity: .2; } }
 
 #composer { display: flex; flex-wrap: wrap; gap: 1px; margin-top: 1rem; }
-textarea { flex: 1 0 100%; min-height: 3.5rem; max-height: min(12rem, 30dvh); padding: .95rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; resize: none; field-sizing: content; }
+#composer > * { min-height: 3.5rem; }
+textarea { flex: 1 1 18rem; max-height: min(12rem, 30dvh); padding: .95rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; resize: none; field-sizing: content; }
 textarea::placeholder { color: var(--muted); }
 textarea:focus-visible { outline: 0; border-color: var(--accent); }
-#send { flex: 1; min-height: 3.5rem; }
+#send { flex: 1 0 auto; }
 #attachment { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding-bottom: 1rem; font-size: .875rem; }
 #preview { height: 4rem; margin: 0; }
 #vision { flex: 1 1 8rem; }
 
-.sheet { position: fixed; inset: auto auto 0 0; width: var(--column); min-height: 24rem; max-height: 100dvh; padding: 1.5rem var(--pad); overflow: auto; border: 0; background: var(--slab); color: inherit; translate: 0; transition: translate .28s var(--out); }
+.sheet { position: fixed; inset: auto auto var(--side) var(--side); width: var(--column); max-width: calc(100% - 2 * var(--side)); min-height: 24rem; max-height: calc(100dvh - var(--side)); padding: 1.25rem var(--pad); overflow: auto; border: 0; border-top: 3px solid var(--accent); background: var(--slab); color: inherit; translate: 0; transition: translate .28s var(--out); }
 @starting-style { .sheet:popover-open { translate: 0 2rem; } }
-#sheet > * { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.5rem; padding: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; cursor: pointer; }
+#sheet:has(~ .sheet:popover-open) { visibility: hidden; }
+#facts { padding-bottom: 1.25rem; color: var(--muted); }
+#sheet > :is(label, button) { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.5rem; padding: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; cursor: pointer; }
 input[type=checkbox] { appearance: none; width: 1.5rem; height: 1.5rem; border: 2px solid; border-radius: 50%; cursor: pointer; }
 input:checked { border: .5rem solid var(--accent); }
 label:has(:disabled) { color: var(--muted); }
 
-@media (max-width: 40rem), (max-width: 60rem) and (orientation: portrait) {
-  :root { --column: 100%; --strip: max(6rem, 18dvh); }
-  body { padding-top: 24dvh; }
-  [data-scene=ready], [data-scene=chat] { padding-top: var(--strip); }
-  [data-scene=chat] #slab { height: calc(100dvh - var(--strip)); }
-}
-@media (max-height: 34rem) {
-  :root { --strip: 3rem; }
-  [data-scene=chat] :is(h1, #figure) { display: none; }
-}
+@media (max-height: 34rem) { .busy #number { font-size: 1rem; } }
+
 ::view-transition { pointer-events: none; }
 ::view-transition-group(*) { animation: .48s var(--out); }
-::view-transition-old(root) { animation: none; }
-::view-transition-new(root) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation: none; }
 [data-change=scene] #slab { view-transition-name: slab; }
-[data-change=scene] #figure { view-transition-name: figure; }
+[data-change=scene] h1 { view-transition-name: name; }
+[data-change=scene] #scroll { view-transition-name: sheet; }
 ::view-transition-old(slab), ::view-transition-new(slab) { height: 100%; object-fit: cover; object-position: bottom; }
-::view-transition-old(figure), ::view-transition-new(figure) { width: auto; height: 100%; }
-[data-change=theme]::view-transition-new(root) {
-  animation: spread .9s var(--calm) both;
-  mask: radial-gradient(circle at var(--x) var(--y), #000 var(--reach), #0000 calc(var(--reach) + 1px) calc(var(--reach) + 5vmax), #000 calc(var(--reach) + 5vmax + 1px) calc(var(--reach) + 7vmax), #0000 calc(var(--reach) + 7vmax + 1px) calc(var(--reach) + 12vmax), #000 calc(var(--reach) + 12vmax + 1px) calc(var(--reach) + 13vmax), #0000 calc(var(--reach) + 13vmax + 1px));
-}
-@keyframes spread { from { --reach: -13vmax; } to { --reach: 145vmax; } }
+::view-transition-old(name), ::view-transition-new(name) { width: 100%; object-fit: cover; object-position: left; }
+::view-transition-new(sheet) { animation: unroll .48s var(--out); }
+::view-transition-old(sheet) { animation: unroll .28s var(--calm) reverse both; }
+@keyframes unroll { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+[data-change=theme]::view-transition-new(root) { animation: spread .9s var(--calm); }
+@keyframes spread { from { clip-path: circle(0 at var(--x) var(--y)); } to { clip-path: circle(150vmax at var(--x) var(--y)); } }
 [data-still] *, [data-still] ::after { animation: none !important; transition: none !important; }
 @media (forced-colors: active) { input[type=checkbox] { appearance: auto; } button, textarea { border: 1px solid; } }
 </style>
@@ -169,8 +163,8 @@ import { fill } from './water.js'
 import CHAT_TEMPLATE from './template.jinja'
 
 const $ = id => document.getElementById(id)
-const [scroll, log, slab, number, unit, sheet, water, theme, motion, input, send, status, think, clear, load, note, remove, progress, alert, attach, picker, attachment, preview, vision, detach] =
-  ['scroll', 'log', 'slab', 'number', 'unit', 'sheet', 'water', 'theme', 'motion', 'input', 'send', 'status', 'think', 'clear', 'load', 'note', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach'].map($)
+const [scroll, log, slab, number, unit, sheet, facts, water, theme, motion, input, send, status, think, clear, load, files, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest] =
+  ['scroll', 'log', 'slab', 'number', 'unit', 'sheet', 'facts', 'water', 'theme', 'motion', 'input', 'send', 'status', 'think', 'clear', 'load', 'files', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach', 'latest'].map($)
 
 const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js', 'sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG']
 const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm', 'sha384-gpCspoTTrMUTBk13S8xGvYKGsT0Ek7p7BoPVJsDuCzwU2fW8vWsUVgogpcpCWtv7']
@@ -214,26 +208,39 @@ function dress() {
   pool?.wake()
 }
 
+let turn
 function change(kind, update) {
   if (!moving() || !document.startViewTransition || document.hidden) return update()
   root.dataset.change = kind
-  const turn = document.startViewTransition(update)
-  turn.finished.finally(() => { delete root.dataset.change })
-  return turn.updateCallbackDone
+  const own = turn = document.startViewTransition(update)
+  own.ready.catch(error => console.debug(error))
+  own.finished.finally(() => { if (turn === own) turn = root.removeAttribute('data-change') })
+  return own.updateCallbackDone
 }
+root.addEventListener('click', async ({ target, clientX, clientY }) => {
+  if (!turn || target !== root) return
+  turn.skipTransition()
+  await turn.finished
+  document.elementFromPoint(clientX, clientY)?.closest('button')?.click()
+})
 
 const scene = name => { document.body.dataset.scene = name }
 
-function aim() {
-  const { innerWidth: w, innerHeight: h } = window, { right, top } = slab.getBoundingClientRect(), chat = document.body.dataset.scene === 'chat'
-  if (right > w * 0.7) return chat ? { x: 0.5, y: top / h * 0.5, horizon: -0.3 } : { x: 0.5, y: top / h * 0.74, horizon: 0.05 }
-  return { x: (1 + right / w) / 2, y: chat ? 0.56 : 0.66, horizon: chat ? 0.12 : 0.34 }
+function rest() {
+  const { innerWidth: w, innerHeight: h } = window, { right, top } = slab.getBoundingClientRect()
+  return w - right > 240 ? { x: (w + right) / 2, y: h * 0.42 } : { x: w / 2, y: Math.max(top, h * 0.2) * 0.55 }
+}
+function middle(node) {
+  const { x, y, width, height } = node.getBoundingClientRect()
+  return { x: x + width / 2, y: y + height / 2 }
 }
 
 let pool
 try {
-  pool = fill(water, { aim, moving, dark })
-} catch {}
+  pool = fill(water, { rest, moving, dark })
+} catch (error) {
+  console.error(error)
+}
 
 function show(value, label) {
   number.textContent = value
@@ -241,7 +248,6 @@ function show(value, label) {
 }
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
-const rate = perSecond => `${perSecond.toFixed(1)} tokens/s`
 const count = n => n === 1 ? '1 token' : `${n} tokens`
 const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`
 const firstLine = error => String(error?.message ?? error).split('\n')[0]
@@ -256,17 +262,22 @@ function engineFile() {
   return compat ? COMPAT : WASM
 }
 
-function fail(title, text) {
-  alert.replaceChildren(el('strong', `${title} `), text)
+function fail(title, text, label, act) {
+  alert.replaceChildren(el('strong', title), el('p', text), Object.assign(el('button', label), { onclick: act }))
   alert.hidden = false
   progress.hidden = true
-  load.disabled = true
+  status.textContent = ''
+  show('', '')
+  if (navigator.userActivation.hasBeenActive) alert.lastChild.focus()
 }
+
+const reload = () => location.reload()
+const elsewhere = ['Copy the address', ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Copied' }, () => { target.textContent = location.href })]
 
 function word(piece, force) {
   letters += piece.length
   if (!/\s/.test(piece)) return
-  pool?.drop(force * (0.5 + Math.min(letters, 14) / 10), 3)
+  answer.force += force * (0.5 + Math.min(letters, 14) / 10)
   letters = 0
 }
 
@@ -288,19 +299,22 @@ function blocks(text) {
   })
 }
 
-const latest = $('latest')
-function nearEnd() {
-  return scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48
-}
-function showLatest() {
-  latest.hidden = !log.childElementCount || nearEnd()
-}
-scroll.addEventListener('scroll', showLatest)
-const resize = new ResizeObserver(showLatest)
+let stuck = true, byHand = false
+const follow = () => { if (stuck) scroll.scrollTop = scroll.scrollHeight }
+for (const kind of ['wheel', 'touchmove', 'pointerdown', 'keydown']) scroll.addEventListener(kind, () => { byHand = true }, { passive: true })
+scroll.addEventListener('scroll', () => {
+  if (byHand) stuck = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 1
+  if (stuck) byHand = false
+  latest.hidden = stuck
+  follow()
+})
+const resize = new ResizeObserver(follow)
 resize.observe(log)
 resize.observe(scroll)
 latest.addEventListener('click', () => {
-  scroll.scrollTop = scroll.scrollHeight
+  stuck = true
+  byHand = false
+  follow()
   input.focus({ preventScroll: true })
 })
 
@@ -328,17 +342,18 @@ function copyButton(body, text) {
 
 function render() {
   const { text, reasoning, thought, body, writing } = answer
-  const stick = nearEnd()
   thought.hidden = !reasoning.trim()
   thought.lastChild.textContent = reasoning.trim()
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
   body.replaceChildren(...blocks(text))
   if (writing) {
-    (body.lastChild ?? body).append(el('span', '', 'caret'))
+    const caret = el('span', '', 'caret'), line = body.lastChild ?? body
+    line.append(caret)
+    if (answer.force) pool?.drop(middle(caret), answer.force, 2.8)
+    answer.force = 0
     if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
   } else if (text.trim()) copyButton(body, text)
-  if (stick) scroll.scrollTop = scroll.scrollHeight
   answer.frame = 0
 }
 
@@ -348,13 +363,13 @@ function startAnswer() {
   thought.append(el('summary', 'Thinking'), el('div'))
   node.append(thought, body)
   log.append(node)
-  scroll.scrollTop = scroll.scrollHeight
-  answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0, checked: 0, looped: false }
+  answer = { text: '', reasoning: '', force: 0, calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0, checked: 0, looped: false }
   render()
 }
 
 function setBusy(on) {
   busy = on
+  slab.classList.toggle('busy', on)
   log.setAttribute('aria-busy', on)
   send.textContent = on ? 'Stop' : 'Send'
   think.disabled = clear.disabled = attach.disabled = on
@@ -443,7 +458,7 @@ function refuse(text) {
 }
 
 function progressText({ prompt_progress: read, timings }) {
-  if (timings?.predicted_n > 1) return 'Writing'
+  if (timings?.predicted_n > 1) return ''
   if (read) return `Reading ${read.processed - read.cache} of ${read.total - read.cache} tokens`
 }
 
@@ -455,7 +470,7 @@ async function stream(chunks) {
       const delta = chunk.choices[0]?.delta
       answer.reasoning += delta?.reasoning_content ?? ''
       answer.text += delta?.content ?? ''
-      word(delta?.content ?? '', 1.7)
+      word(delta?.content ?? '', 1.4)
       word(delta?.reasoning_content ?? '', 0.6)
       if (performance.now() - answer.checked > LOOP_CHECK_MS) {
         answer.checked = performance.now()
@@ -479,9 +494,10 @@ async function stream(chunks) {
   return { timings, finish }
 }
 
-function summary({ predicted_n, prompt_n, prompt_per_second, cache_n }, finish) {
-  const cut = finish === 'length' ? `Cut at ${predicted_n} tokens. ` : ''
-  return `${cut}Wrote ${count(predicted_n)}, read ${count(prompt_n)} at ${rate(prompt_per_second)}. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
+function summarize({ predicted_n, prompt_n, prompt_per_second, cache_n }, finish) {
+  facts.textContent = `The last answer: wrote ${count(predicted_n)}, read ${count(prompt_n)} at ${prompt_per_second.toFixed(1)} tokens/s. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
+  facts.hidden = false
+  return finish === 'length' ? `Cut at ${predicted_n} tokens.` : ''
 }
 
 async function useTools(calls) {
@@ -524,8 +540,10 @@ async function ask() {
     await add(message)
     if (message.tool_calls) return await useTools(calls)
     setBusy(false)
-    if (answer.looped) status.textContent = `Stopped: the answer started repeating itself.${timings ? ` ${summary(timings, finish)}` : ''}`
-    else status.textContent = halted ? 'Stopped.' : `${calls.length ? `Stopped after ${ROUNDS} tool rounds. ` : ''}${summary(timings, finish)}`
+    const cut = timings ? summarize(timings, finish) : ''
+    if (answer.looped) status.textContent = 'Stopped: the answer started repeating itself.'
+    else if (halted) status.textContent = 'Stopped.'
+    else status.textContent = calls.length ? `Stopped after ${ROUNDS} tool rounds.` : cut
   } catch (error) {
     failed(error)
   }
@@ -539,10 +557,12 @@ function full() {
 function failed(error) {
   if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? 'Stopped.' : `The model stopped: ${firstLine(error)}.`)
   cancelAnimationFrame(answer?.frame)
+  if (answer?.writing) {
+    answer.writing = false
+    render()
+  }
   setBusy(false)
-  input.disabled = send.disabled = attach.disabled = true
-  status.textContent = ''
-  fail('The model crashed.', `${firstLine(error)}. Reload the page.`)
+  fail('The model stopped working.', `You can still read and copy the answers above. A reload clears them and starts the model again. Reason: ${firstLine(error)}.`, 'Reload the page', reload)
 }
 
 async function see() {
@@ -593,11 +613,12 @@ async function submit() {
     show('', '')
     scene('chat')
     log.append(question)
-    scroll.scrollTop = scroll.scrollHeight
+    stuck = true
+    follow()
   }
   if (log.childElementCount) lay()
   else await change('scene', lay)
-  pool?.drop(3, 4, { rings: 3 })
+  pool?.drop(middle(question), 3, 4, { rings: 3 })
   status.textContent = 'Reading your message'
   turns.push({ text, image, messages: [], tokens: 0 })
   begin(text, image)
@@ -606,9 +627,10 @@ async function submit() {
 function downloaded({ loaded, total }) {
   downloading = loaded < total
   progress.value = loaded / (total || 1)
-  if (downloading) total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${megabytes(total)}`)
+  if (!downloading) show('', '')
+  else total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${megabytes(total)}`)
   const now = Math.floor(100 * progress.value)
-  if (now !== percent) pool?.drop(4, 3, { turn: now / 100 })
+  if (now !== percent) pool?.drop(rest(), 4, 3, { turn: now / 100 })
   percent = now
   if (!busy) status.textContent = downloading ? 'Downloading. Keep this tab open.' : 'Starting the model'
 }
@@ -627,64 +649,66 @@ async function loadModel(mmprojUrl) {
 }
 
 async function start(mmprojUrl) {
-  load.disabled = remove.disabled = true
+  remove.disabled = true
   downloading = false
   progress.value = 0
   alert.hidden = true
   progress.hidden = false
   status.textContent = 'Starting the model'
-  const started = performance.now(), passed = () => ((performance.now() - started) / 1000).toFixed(1)
-  const ticking = setInterval(() => { if (!downloading) show(passed(), 's to start') }, 100)
   try {
     await loadModel(mmprojUrl)
   } catch (error) {
-    clearInterval(ticking)
     scene('first')
-    show('1.21 GB', '')
-    note.after(remove)
-    status.textContent = ''
-    fail('The model did not load.', firstLine(error))
-    load.textContent = 'Try again'
-    load.disabled = remove.disabled = false
-    return
+    files.append(remove)
+    remove.disabled = false
+    return fail('The model did not load.', `The page still works and nothing you wrote is lost. Reason: ${firstLine(error)}.`, 'Try again', () => download())
   }
-  clearInterval(ticking)
   sheet.lastElementChild.before(remove)
   progress.hidden = true
-  await change('scene', () => {
-    scene('ready')
-    show(passed(), 's to start')
-  })
-  pool?.drop(2, 4, { hoop: true })
+  await change('scene', () => scene('ready'))
+  pool?.drop(rest(), 2, 4, { hoop: true })
   remove.disabled = input.disabled = send.disabled = attach.disabled = false
   input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
   status.textContent = `The model is ready.${gpu ? '' : ` No usable GPU: the processor runs the model on ${threads}, so answers come slowly.`}`
 }
 
+async function download() {
+  load.disabled = true
+  try {
+    const free = await room()
+    if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)} and this browser leaves the page ${megabytes(free)}. Free some space, then check again.`, 'Check again', download)
+  } catch (error) {
+    return fail('The free storage is unknown.', `Nothing was downloaded yet. Reason: ${firstLine(error)}.`, 'Check again', download)
+  }
+  alert.hidden = true
+  await change('scene', () => scene('loading'))
+  start()
+}
+
 async function boot() {
   let module, cached
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
-  if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}.`)
+  if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}. A current Chrome, Edge or Firefox has it.`, ...elsewhere)
   try {
     module = await import(await verified(WLLAMA))
     LogLevel = module.LogLevel
   } catch (error) {
-    return fail('The engine did not load.', firstLine(error))
+    return fail('The engine did not load.', `The page needs it to run the model. Nothing large was downloaded. Reason: ${firstLine(error)}.`, 'Try again', reload)
   }
   try {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
     cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
   } catch (error) {
-    return fail('This browser gives the page no storage, for example in a private window.', firstLine(error))
+    return fail('This window has no storage.', `The model needs a place on this device. Open the page in a window that is not private. Reason: ${firstLine(error)}.`, ...elsewhere)
   }
   gpu = !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
-  if (!gpu) note.prepend('This browser gives the page no usable GPU, so answers will come slowly. ')
+  if (!gpu) $('slow').textContent = ' This browser gives the page no usable GPU, so answers will come slowly.'
   if (engineFile() === COMPAT) $('engine').textContent = '3.6 MB'
   load.disabled = false
   if (!cached) return
-  scene('waking')
+  scene('ready')
   start(cached.mmprojUrl)
 }
 
@@ -721,28 +745,19 @@ detach.addEventListener('click', () => {
   setAttached()
   input.focus()
 })
-load.addEventListener('click', async () => {
-  load.disabled = true
-  try {
-    const free = await room()
-    if (free >= MODEL_BYTES) return start()
-    fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)}, this browser leaves the page ${megabytes(free)}.`)
-  } catch (error) {
-    fail('Cannot check available storage.', firstLine(error))
-  }
-  load.disabled = false
-})
-remove.addEventListener('click', async () => {
+load.addEventListener('click', download)
+async function forget() {
+  sheet.hidePopover()
   remove.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
   try {
     await wllama.exit()
     await wllama.cacheManager.clear()
   } catch (error) {
-    remove.disabled = false
-    return fail('The model was not removed.', `${firstLine(error)}. Try again or reload the page.`)
+    return fail('The model was not removed.', `It is still on this device. Reason: ${firstLine(error)}.`, 'Try again', forget)
   }
-  location.reload()
-})
+  reload()
+}
+remove.addEventListener('click', forget)
 clear.addEventListener('click', () => change('scene', () => {
   sheet.hidePopover()
   turns = []
@@ -752,7 +767,7 @@ clear.addEventListener('click', () => change('scene', () => {
   log.replaceChildren()
   scene('ready')
   show('', '')
-  clear.disabled = true
+  clear.disabled = facts.hidden = true
   answer = undefined
   status.textContent = ''
   input.focus()
@@ -762,13 +777,14 @@ sheet.addEventListener('toggle', ({ newState }) => {
   if (newState === 'closed' && (activeElement === document.body || activeElement.closest('.sheet'))) input.focus()
 })
 theme.addEventListener('click', () => {
-  const { x, y, width } = theme.getBoundingClientRect()
-  root.style.setProperty('--x', `${x + width / 2}px`)
-  root.style.setProperty('--y', `${y + width / 2}px`)
+  const at = middle(theme)
+  root.style.setProperty('--x', `${at.x}px`)
+  root.style.setProperty('--y', `${at.y}px`)
   change('theme', () => {
     choice.dark = !dark()
     keep()
   })
+  pool?.drop(at, 4, 4)
 })
 motion.addEventListener('click', () => {
   choice.motion = !moving()
@@ -782,13 +798,13 @@ function keep() {
 }
 system.addEventListener('change', dress)
 reduced.addEventListener('change', dress)
-input.addEventListener('input', () => pool?.drop(0.1, 2.5))
+input.addEventListener('input', () => pool?.drop(middle(input), 0.4, 4))
 let trail = [0, 0]
 for (const [kind, gap, force, size] of [['pointermove', 48, 0.12, 3], ['pointerdown', 0, 0.8, 6]]) {
   addEventListener(kind, ({ target, clientX: x, clientY: y }) => {
-    if (target !== water && target !== document.body || Math.hypot(x - trail[0], y - trail[1]) < gap) return
+    if (target !== water || Math.hypot(x - trail[0], y - trail[1]) < gap) return
     trail = [x, y]
-    pool?.drop(force, size, { at: { x: x / innerWidth, y: y / innerHeight } })
+    pool?.drop({ x, y }, force, size)
   }, { passive: true })
 }
 
@@ -799,37 +815,53 @@ $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
 
 dress()
 boot()
-setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(5, 3.4) }, 900)
+setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(), 5, 2.3, { rings: 3 }) }, 900)
 </script>
 </head>
 <body data-scene="first">
 <canvas id="water" aria-hidden="true" hidden></canvas>
-<main id="slab">
-  <h1>llm.wasm <span>Qwen3.5-2B</span></h1>
+<header>
+  <h1>llm.wasm</h1>
+  <div id="switches">
+    <button id="motion" aria-label="Motion"><svg aria-hidden="true" viewBox="0 0 20 20"><path class="bars" stroke-width="3" d="M6.5 2v16M13.5 2v16"/><path class="play" fill="currentColor" d="M5 2.5v15L17 10z"/></svg></button>
+    <button id="theme" aria-label="Dark theme"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path fill="currentColor" d="M10 1.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
+  </div>
+</header>
+<main>
   <div id="scroll" tabindex="0"><div id="log" role="log" aria-label="Conversation"></div></div>
-  <button id="latest" hidden>Latest reply</button>
-  <p id="figure"><b id="number">1.21 GB</b><span id="unit"></span></p>
-  <p id="status" aria-live="polite"></p>
-  <div id="alert" role="alert" hidden></div>
-  <section id="intro">
-    <p>A language model that runs in this tab, on your own device. Your messages stay here unless you connect a tool server.</p>
-    <table>
-      <tr><th scope="row">Model<small>Qwen3.5-2B, from Hugging Face</small></th><td>1.21 GB</td></tr>
-      <tr><th scope="row">Engine<small>wllama 4.0.0, from jsDelivr</small></th><td id="engine">2.4 MB</td></tr>
-      <tr><th scope="row">Image reader<small>Only when you send the first image</small></th><td>668 MB</td></tr>
-    </table>
-    <button id="load" disabled>Download and start</button>
-    <p id="note">The files stay in this browser until you remove them. The chat ends when you close the tab. A model this small makes mistakes.</p>
+  <section id="slab" aria-label="Chat">
+    <button id="latest" hidden>Latest reply</button>
+    <div id="intro">
+      <h2>Ask. It answers on your device.</h2>
+      <p>The language model runs in this tab. Your messages stay here unless you connect a tool server. A model this small makes mistakes.<span id="slow"></span></p>
+    </div>
+    <p id="figure"><b id="number"></b><span id="unit"></span></p>
+    <p id="status" aria-live="polite"></p>
+    <div id="alert" role="alert" hidden></div>
+    <button id="load" disabled>Download 1.21 GB and start</button>
+    <div id="more">
+      <details id="files">
+        <summary>What is downloaded</summary>
+        <table>
+          <tr><th scope="row">Model<small>Qwen3.5-2B, from Hugging Face</small></th><td>1.21 GB</td></tr>
+          <tr><th scope="row">Engine<small>wllama 4.0.0, from jsDelivr</small></th><td id="engine">2.4 MB</td></tr>
+          <tr><th scope="row">Image reader<small>Only when you send the first image</small></th><td>668 MB</td></tr>
+        </table>
+        <p>The files stay in this browser until you remove them. The chat ends when you close the tab.</p>
+      </details>
+      <a href="https://github.com/NetBr3ak/llm.wasm">Source code</a>
+    </div>
+    <form id="composer" aria-label="Message">
+      <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
+      <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question" disabled></textarea>
+      <button type="button" id="options" popovertarget="sheet">Options</button>
+      <button type="submit" id="send" disabled>Send</button>
+    </form>
+    <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
   </section>
-  <form id="composer" aria-label="Message">
-    <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
-    <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question" disabled></textarea>
-    <button type="button" id="options" popovertarget="sheet">Options</button>
-    <button type="submit" id="send" disabled>Send</button>
-  </form>
-  <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
 </main>
 <div id="sheet" class="sheet" popover role="dialog" aria-label="Options">
+  <p id="facts" hidden></p>
   <label>Think first <input type="checkbox" id="think"></label>
   <button id="attach" disabled>Add an image</button>
   <button id="tools">Tools</button>
@@ -838,9 +870,5 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(5, 3.
   <button popovertarget="sheet" popovertargetaction="hide">Close</button>
 </div>
 <input type="file" id="picker" accept="image/*" hidden>
-<div id="switches">
-  <button id="motion" aria-label="Motion"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3"/><circle cx="10" cy="10" r="8.5"/></svg></button>
-  <button id="theme" aria-label="Dark theme"><svg aria-hidden="true" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path fill="currentColor" d="M10 1.5a8.5 8.5 0 0 1 0 17z"/></svg></button>
-</div>
 </body>
 </html>
