@@ -2,13 +2,13 @@
 
 Chat with Qwen3.5-2B (Alibaba Qwen) in a browser tab. The public demo is switched off; `npm start` runs the page on your computer.
 
-The page is one HTML file, `dist/index.html`: 35,405 bytes, 12,493 bytes with gzip and 10,896 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-23). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 42,830 bytes, 16,262 bytes with gzip and 14,448 bytes with Brotli 11 (`node build.mjs` and node:zlib, 2026-12-24). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses the GPU through WebGPU when the browser has it, and the processor when it does not. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
-What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download, and the vision part only with the first image:
+What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download and start, and the vision part only with the first image:
 
 | File | From | Size |
 |---|---|---|
-| The page | your computer (`npm start`) | 35,405 bytes |
+| The page | your computer (`npm start`) | 42,830 bytes |
 | wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 17,641,894 bytes, 3,535,742 sent with Brotli |
@@ -35,15 +35,15 @@ The page fetches `index.min.js` and the wasm file (main or compat) with `fetch(u
 
 ## Images
 
-Qwen3.5-2B reads images. Attach one with the Image button, by paste or by drop. The vision part of the model (`mmproj-F16.gguf`, 668 MB) is not in the first download. When you attach the first image, the page says that sending it starts a 668 MB download. On Send it checks free space, downloads the file with a progress bar and loads the model again with the vision part; the weights come back from OPFS. Later visits load both.
+Qwen3.5-2B reads images. Attach one with Options, Add an image, by paste or by drop. The vision part of the model (`mmproj-F16.gguf`, 668 MB) is not in the first download. When you attach the first image, the page says that sending it starts a 668 MB download. On Send it checks free space, downloads the file with a progress bar and loads the model again with the vision part; the weights come back from OPFS. Later visits load both.
 
 The image decoder in llama.cpp (stb_image) does not read WebP or AVIF, so the page redraws every image as PNG, at most 1,024 px on its longer side. llama.cpp then gives each image at most 512 tokens (`image_max_tokens`). With 1,024 tokens a 1,024 x 1,024 photo took 38.3 s to read instead of 16.5 s, and the answer was one word (one run, below).
 
 ## Tools (MCP)
 
-Tools connects the model to MCP servers over Streamable HTTP. Type a server's address and press Connect: the page sends `initialize`, lists the tools and passes them to wllama as OpenAI function tools (name, description, and the MCP `inputSchema` as parameters). When the model calls a tool, the page runs the call on the server, shows a "Used ..." note with the tool's name, its arguments (cut at 120 characters) and the result, and sends the result back as a `tool` message, at most 5 rounds for one question. A result longer than 4,000 characters is cut. A server whose tool list is longer than 8,000 characters as JSON, or longer than 20 pages, is refused. Closing the panel stops a connection that is still running. When a server answers 404 to a request that carries a session id, the session has expired: the page starts a new session once and sends the request again.
+Tools, in the Options panel, connects the model to MCP servers over Streamable HTTP. Type a server's address and press Connect: the page sends `initialize`, lists the tools and passes them to wllama as OpenAI function tools (name, description, and the MCP `inputSchema` as parameters). When the model calls a tool, the page runs the call on the server, shows a "Used ..." note with the tool's name, its arguments (cut at 120 characters) and the result, and sends the result back as a `tool` message, at most 5 rounds for one question. A result longer than 4,000 characters is cut. A server whose tool list is longer than 8,000 characters as JSON, or longer than 20 pages, is refused. Closing the panel stops a connection that is still running. When a server answers 404 to a request that carries a session id, the session has expired: the page starts a new session once and sends the request again.
 
-Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-07 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `ask_wiki_question` and answered from its result, in headless Chromium. The client and the panel are `dist/mcp.js` (2,503 bytes with gzip). The page imports it only on the first click on Tools.
+Nothing is stored. A server and its session id stay in the page until you close it or press Remove. There is no account and no key, so servers that need a login do not work. The browser talks to the server directly, so the server must allow this page's origin (CORS). On 2026-12-07 DeepWiki (`https://mcp.deepwiki.com/mcp`) did: asked about facebook/react, the model called `ask_wiki_question` and answered from its result, in headless Chromium. The client and the panel are `dist/mcp.js` (2,680 bytes with gzip). The page imports it only on the first click on Tools.
 
 What a tool returns goes into the model's context as text. llama.cpp reads the whole prompt with special tokens turned on, so text that contains `<|im_start|>` or `<|im_end|>` could open or close a turn. The page puts a word joiner (U+2060) after the `<` of every `<|` in a message you type, in tool results and in the tool names, descriptions and schemas from a server (`neutral` in `history.js`). Tags that are plain text to the tokenizer, such as `<think>` and `<tool_call>`, are not changed, and a server can still write instructions into a result. Connect servers you trust.
 
@@ -51,7 +51,8 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 
 | File | Role |
 |---|---|
-| `index.html` | The page source, CSS and script inline: loads wllama, holds the chat, the images and the speed line. No framework, no web font. |
+| `index.html` | The page source, CSS and script inline: loads wllama, holds the chat, the images and the large number. No framework, no web font. |
+| `water.js` | The background: a wave field and a shore on one WebGL2 canvas (see The water). |
 | `history.js` | Three small functions: how many old turns to drop so the prompt fits, how to join streamed `tool_calls` pieces, and `neutral`, which breaks special tokens in text (see Tools). |
 | `template.jinja` | The chat template from the model file, with one change for the prompt cache (below). |
 | `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
@@ -69,7 +70,22 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 - Answer limit: 1,536 tokens without Think first, 2,560 with it (`ANSWER`, `THINKING_ANSWER`: the reasoning budget of 1,024 plus 1,536 for the answer). Why 1,536: the DRY test above capped answers at 1,500 tokens and found 1 loop in 48. Both GPU stories that looped at the 4,096 limit went wrong past that point; the second turned into "tam tam" from character 3,930 of 10,372, about token 1,550 by the share of characters. Check on the GPU on 2026-12-07 with the limit (same Mac, same story prompt, twice): both stories stopped at 1,536 tokens (728 and 757 words), neither ended in an exact repeat, and the guard did not trip; the last lines of the first were already garbled ("Jan nie wiedział i że bus wsiągnął"). A short answer about Kraków (301 tokens) and a 7-row table with 6 columns (425 tokens) were not cut.
 - Before each request, the page counts the tokens of every turn (wllama's tokenizer, 5 more per message for the template, 512 per image). It drops the oldest turns until the history fits in 16,384 tokens minus the system turn, the tool list and the answer limit. A single message that does not fit is refused, and its text and image go back into the input.
 - Load uses `loadModelFromUrl` with the plain `resolve/<revision>/<file>` URLs. Before the first download the page asks for persistent storage (`navigator.storage.persist()`) and checks free space (`navigator.storage.estimate()`). "Remove the downloaded model" clears wllama's cache and reloads the page.
-- The speed line shows the live writing speed. After each answer it shows the tokens written, the writing and reading speed and the context used, from llama.cpp's `timings`.
+- One large number stands in one place through the whole visit: the size of the model, the gigabytes that have arrived, the seconds the start took, then the writing speed. The line under it gives the tokens written, the reading speed and the context used, from llama.cpp's `timings`.
+
+## The water
+
+The page is one opaque column in front of still water. Every drop on the water stands for something that happened:
+
+- Each word of the answer drops one ring, a longer word a stronger one. The distance between the rings is therefore the time between the words: a slow computer draws wide water, a fast one draws dense water. Reasoning drops weaker rings.
+- A question falls like a stone. While the page waits for the first question, one drop falls every 0.9 s. When the answer ends, nothing falls and the water comes to rest.
+- During the download, one drop falls for each percent, and the place of the drop walks once around a circle. When the model is ready, the whole circle falls at once.
+- The pointer and typing leave small rings. The theme change is a ripple that starts at its button.
+
+`water.js` solves the wave equation on a 512 by 512 field in half-float textures, 120 steps a second, with a nine-point stencil that keeps the rings round. A second shader draws the shore and its reflection from the slope of that field. It draws at most 2.1 million pixels, 30 frames a second, and every frame for a moment after a resize or a theme change. It times two frames before it starts and lowers the resolution, or gives up, on a slow graphics chip. It draws nothing in a hidden tab. Without WebGL2 or `EXT_color_buffer_float`, CSS gradients draw a still in its place.
+
+The two switches in the corner set the theme and the motion. The system settings (`prefers-color-scheme`, `prefers-reduced-motion`) decide first, then the switch, which the page keeps in `localStorage` under `look`. With motion off, the water is one still picture.
+
+Cost for the model on the Mac M2, 2026-12-24, one page load each, the same two questions: 19.7 and 19.6 tokens/s with the water moving, 20.1 and 19.7 with it stopped. That is inside the spread between runs of one setting.
 
 ## Measurements
 
@@ -103,7 +119,7 @@ Method: `dist/` of this commit at `http://127.0.0.1:4320` with COOP and COEP (se
 | Two follow-ups on the image | Read 27 and 26 tokens: the image is not read again. |
 | DeepWiki, asked about facebook/react | Connected with 3 tools. The model called `ask_wiki_question`, and the note showed the call's arguments. The last round read 311 tokens at 96.0 tokens/s. |
 
-The console showed only llama.cpp's messages at warning level. One says that Qwen-VL models need at least 1,024 image tokens for grounding tasks (finding where things are in an image); the page caps images at 512 (below). Another says that the chat template keeps reasoning, which is the change in `template.jinja`. axe-core 4.14.0 found no violations at 1,280 and 375 px, in light and dark, with the chat and a tool note on screen.
+The console showed only llama.cpp's messages at warning level. One says that Qwen-VL models need at least 1,024 image tokens for grounding tasks (finding where things are in an image); the page caps images at 512 (below). Another says that the chat template keeps reasoning, which is the change in `template.jinja`. axe-core 4.14.0 found no violations at 1,280 and 375 px, in light and dark, with the chat and a tool note on screen. On 2026-12-24, after the redesign and with a stubbed engine, it found none at 1,280, 375 and 320 px, in light and dark, on the first screen, in the chat, in Options and in Tools.
 
 The prompt cache before and after `template.jinja`: two scripted visits on the same day, one with each build, the same questions and the earlier sampling (the model card's values per mode), one run each. Each cell gives tokens from the cache, tokens read, and seconds to the first text.
 
@@ -117,6 +133,15 @@ The prompt cache before and after `template.jinja`: two scripted visits on the s
 Turn 2 missed in both visits, most likely because the first answer (426 and 332 tokens) did not tokenize back to the same tokens.
 
 Image tokens, in a separate run with a 1,024 x 1,024 photo (load average 6 to 11, so slower than above): with `image_max_tokens` 512 the prompt was 525 tokens and took 16.5 s to read. With 1,024 it was 1,065 tokens and took 38.3 s, and the answer was one word. The page uses 512.
+
+### A plain static host, 2026-12-24
+
+Question: does `dist/` work from a host that sends neither COOP nor COEP, such as GitHub Pages? Method: `python3 -m http.server` with the files under `/llm.wasm/`, Chrome through Playwright 1.64 (headless, `--use-angle=metal --enable-unsafe-webgpu`), an empty profile, Mac M2.
+
+- It works. `crossOriginIsolated` was false, all three sources answered, and the page used WebGPU.
+- First visit, with the 1.21 GB download: ready 89.9 s after the press on this connection (the build before the water). Later visits from OPFS: 2.4 s.
+- Writing speed: 19.9 and 20.3 tokens/s for the build before the water, 19.6 to 20.0 for this one. With both headers, on the same day: ready in 2.3 s, 19.7 tokens/s. First text came 0.8 to 1.5 s after the question.
+- Not measured: a browser without WebGPU on such a host. It runs the model on one processor thread.
 
 ### Answers in Polish, 2026-12-07
 
