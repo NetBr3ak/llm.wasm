@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>llm.wasm: a language model in a browser tab</title>
-<meta name="description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
+<meta name="description" content="Chat with the language model Qwen3.5-2B in a browser tab. It runs on your own device. The first chat downloads 1.21 GB.">
 <link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:title" content="llm.wasm: a language model in a browser tab">
-<meta property="og:description" content="Chat with Qwen3.5-2B on your own device. The model runs in the browser tab.">
+<meta property="og:description" content="Chat with the language model Qwen3.5-2B in a browser tab. It runs on your own device. The first chat downloads 1.21 GB.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
@@ -511,7 +511,7 @@ async function stream(chunks) {
 function summarize({ predicted_n, prompt_n, prompt_per_second, cache_n }, finish) {
   facts.textContent = `The last answer: wrote ${count(predicted_n)}, read ${count(prompt_n)} at ${prompt_per_second.toFixed(1)} tokens/s. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
   facts.hidden = false
-  return finish === 'length' ? `Cut at ${predicted_n} tokens.` : ''
+  return finish === 'length' ? `The answer was cut at ${predicted_n} tokens (word pieces). Ask the model to continue.` : ''
 }
 
 async function useTools(calls) {
@@ -532,7 +532,7 @@ async function ask() {
     const room = CONTEXT - limit - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0 && turns.at(-1).messages.length > 1) return full()
-    if (kept < 0) return refuse(`Too long: ${turns.at(-1).tokens} tokens, the limit is ${room}.`)
+    if (kept < 0) return refuse(`Your message is too long: ${turns.at(-1).tokens} tokens (word pieces), the limit is ${room}. Shorten it and send it again.`)
     turns.splice(0, kept)
     startAnswer()
     const { timings, finish } = await stream(await wllama.createChatCompletion({
@@ -565,7 +565,7 @@ async function ask() {
 
 function full() {
   setBusy(false)
-  status.textContent = 'Stopped: the tool results fill the context.'
+  status.textContent = 'Stopped: the tool results are too long for the model. Ask a narrower question.'
 }
 
 function failed(error) {
@@ -601,7 +601,7 @@ async function begin(text, image) {
   try {
     if (image && !seeing()) {
       const free = await room()
-      if (free < MMPROJ_BYTES) return refuse(`Not enough storage: images need ${megabytes(MMPROJ_BYTES)}, this browser leaves the page ${megabytes(free)}.`)
+      if (free < MMPROJ_BYTES) return refuse(`Not enough storage: images need ${megabytes(MMPROJ_BYTES)}, this page can use ${megabytes(free)}.`)
       await see()
     }
     await add(image ? { role: 'user', content: [{ type: 'image', data: await image.arrayBuffer() }, { type: 'text', text: neutral(text) }] } : { role: 'user', content: neutral(text) })
@@ -692,9 +692,9 @@ async function download() {
   load.disabled = true
   try {
     const free = await room()
-    if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)} and this browser leaves the page ${megabytes(free)}. Free some space, then check again.`, 'Check again', download)
+    if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)} but this page can use ${megabytes(free)}. Free some space, then check again.`, 'Check again', download)
   } catch (error) {
-    return fail('The free storage is unknown.', `Nothing was downloaded yet. Reason: ${firstLine(error)}.`, 'Check again', download)
+    return fail('The page could not check the free storage.', `Nothing was downloaded. Reason: ${firstLine(error)}.`, 'Check again', download)
   }
   alert.hidden = true
   await change('scene', () => scene('loading'))
@@ -864,7 +864,7 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(
     <p id="status" role="status">Checking browser support…</p>
     <div id="alert" role="alert" hidden></div>
     <button id="load" disabled>Download 1.21 GB and start</button>
-    <small id="download-note">Download once. This browser can reopen the model from its local copy. Image questions need a separate download.</small>
+    <small id="download-note">The model stays in this browser, so you normally download it once. The browser can remove it, for example when storage runs low. Image questions need a separate 668 MB download.</small>
     <div id="more">
       <details id="files">
         <summary>What is downloaded</summary>
@@ -873,7 +873,7 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(
           <tr><th scope="row">Engine<small>wllama 4.0.0, from jsDelivr</small></th><td id="engine">2.4 MB</td></tr>
           <tr><th scope="row">Image reader<small>Only when you send the first image</small></th><td>668 MB</td></tr>
         </table>
-        <p>The files stay in this browser until you remove them. The chat ends when you close the tab.</p>
+        <p>The files stay in this browser until you remove them or the browser does. The chat ends when you close the tab.</p>
       </details>
       <a href="https://github.com/NetBr3ak/llm.wasm">Source code</a>
     </div>

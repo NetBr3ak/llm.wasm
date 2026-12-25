@@ -68,7 +68,7 @@ export async function connect(url, signal) {
     const page = await rpc(server, 'tools/list', cursor === undefined ? {} : { cursor }, signal)
     server.tools.push(...page.tools)
     const size = JSON.stringify(functions(server.tools)).length
-    if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
+    if (size > TOOLS_CHARS) throw new Error(`its tool list is longer than the limit of ${TOOLS_CHARS} characters`)
     if (!(cursor = page.nextCursor)) return server
     if (pages === PAGES) throw new Error(`it lists more than ${PAGES} pages of tools`)
   }
@@ -116,7 +116,7 @@ export function panel(button) {
   form.popover = 'auto'
   form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server must allow this page (CORS).</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
+  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server can receive parts of your chat. It must allow this page (CORS) and work without a login.</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
   const submit = form.querySelector('div button')
   const hint = note.textContent
@@ -150,7 +150,7 @@ export function panel(button) {
       const server = await connect(field.value.trim(), request.signal)
       if (request.signal.aborted) return
       const size = JSON.stringify(functions([...servers, server].flatMap(s => s.tools))).length
-      if (size > TOOLS_CHARS) throw new Error(`its tools are too long (${size} of ${TOOLS_CHARS} characters)`)
+      if (size > TOOLS_CHARS) throw new Error(`with this server, the tool lists have ${size} characters and the limit is ${TOOLS_CHARS}. Remove a connected server and try again`)
       servers.push(server)
       field.value = ''
       note.textContent = `Connected to ${server.name}: ${server.tools.length === 1 ? '1 tool' : `${server.tools.length} tools`}.`
