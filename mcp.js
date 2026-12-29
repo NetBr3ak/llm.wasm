@@ -97,7 +97,7 @@ const STYLE = `
 #servers li { padding: 1rem 0; border-top: 1px solid var(--line); }
 #mcp .close { width: 100%; margin-top: auto; }
 .answer:has(> details[hidden]):has(> div:empty) { display: none; }
-.tool { margin-top: 1rem; color: var(--muted); font-size: .875rem; }
+.tool { margin-top: 1rem; color: var(--muted); }
 .tool pre { margin-top: .5rem; max-height: 12rem; }`
 
 export async function use(calls, signal) {

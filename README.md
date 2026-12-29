@@ -4,7 +4,7 @@ Chat with a language model in a browser tab. The model, Qwen3.5-2B, runs on your
 
 **[Open llm.wasm](https://netbr3ak.github.io/llm.wasm/)**. Before the first chat, the page downloads the 1.21 GB model.
 
-![The first screen: one dark block with the headline Ask. It answers on your device., and three rings on still water behind it](og.png)
+![The first screen: the headline Ask. It answers on your device., three example questions, the message field with the button Download 1.21 GB and start, and the model file drawn to scale](og.png)
 
 The project shows what a small model can do on a web page, with nothing to install. You can:
 

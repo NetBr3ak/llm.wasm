@@ -47,14 +47,12 @@ test('text keeps 4.5:1 and controls keep 3:1 in both themes', () => {
   }
 })
 
-test('the switch and the system can both stop the motion', () => {
-  assert.match(html, /prefers-reduced-motion: ?reduce/)
-  assert.match(html, /\[data-still\][^{]*\{animation:none!important;transition:none!important\}/)
-  assert.match(body, /<button id="motion" aria-label="Motion">/)
+test('nothing on the page moves on its own, so it needs no motion switch', () => {
+  assert.doesNotMatch(html, /<canvas|@keyframes|startViewTransition|animation:|transition:/)
 })
 
 test('the stored choices carry the name of the page, because the whole host shares one storage', () => {
   const uses = html.match(/localStorage[^;,})]*/g)
-  assert.ok(uses.length >= 3)
+  assert.ok(uses.length >= 2)
   for (const use of uses) assert.match(use, /^localStorage\[["'`]llm:/)
 })

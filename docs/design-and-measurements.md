@@ -8,7 +8,7 @@ How [llm.wasm](../README.md) works, why it is built this way, and how each numbe
 - [Images](#images)
 - [Tools (MCP)](#tools-mcp)
 - [How it works](#how-it-works)
-- [The water](#the-water)
+- [The first screen](#the-first-screen)
 - [Measurements](#measurements)
 - [Not used, and why](#not-used-and-why)
 
@@ -16,13 +16,13 @@ How [llm.wasm](../README.md) works, why it is built this way, and how each numbe
 
 The page lives at https://netbr3ak.github.io/llm.wasm/, a static host that sends no COOP and no COEP header, so there wllama has one processor thread (measured below). `npm start` runs the same page on your computer, with both headers.
 
-The page is one HTML file, `dist/index.html`: 45,728 bytes, 17,314 bytes with gzip and 15,382 bytes with Brotli 11 (`node build.mjs` and node:zlib in Node.js 26, 2026-12-25). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses WebGPU in supported browsers and the processor on WebKit or when the browser has no usable GPU. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 35,786 bytes, 13,300 bytes with gzip and 11,648 bytes with Brotli 11 (`node build.mjs` and node:zlib in Node.js 26, 2026-12-29). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses WebGPU in supported browsers and the processor on WebKit or when the browser has no usable GPU. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
 What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download 1.21 GB and start, and the vision part only with the first image:
 
 | File | From | Size |
 |---|---|---|
-| The page | the host, or your computer with `npm start` | 45,728 bytes (2026-12-25) |
+| The page | the host, or your computer with `npm start` | 35,786 bytes (2026-12-29) |
 | wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 17,641,894 bytes, 3,535,742 sent with Brotli |
@@ -62,7 +62,7 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 | File | Role |
 |---|---|
 | `index.html` | The page source, CSS and script inline: loads wllama, holds the chat, the images and the large number. No framework, no web font. |
-| `water.js` | The background: a wave field seen from above, on one WebGL2 canvas (see The water). |
+| `model-file.js` | The sizes of the parts of the model file, and the picture of the file made from them (see The first screen). |
 | `history.js` | Three small functions: how many old turns to drop so the prompt fits, how to join streamed `tool_calls` pieces, and `neutral`, which breaks special tokens in text (see Tools). |
 | `template.jinja` | The chat template from the model file, with one change for the prompt cache (below). |
 | `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
@@ -80,23 +80,16 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 - Answer limit: 1,536 tokens without Think first, 2,560 with it (`ANSWER`, `THINKING_ANSWER`: the reasoning budget of 1,024 plus 1,536 for the answer). Why 1,536: the DRY test above capped answers at 1,500 tokens and found 1 loop in 48. Both GPU stories that looped at the 4,096 limit went wrong past that point; the second turned into "tam tam" from character 3,930 of 10,372, about token 1,550 by the share of characters. Check on the GPU on 2026-12-07 with the limit (same Mac, same story prompt, twice): both stories stopped at 1,536 tokens (728 and 757 words), neither ended in an exact repeat, and the guard did not trip; the last lines of the first were already garbled ("Jan nie wiedział i że bus wsiągnął"). A short answer about Kraków (301 tokens) and a 7-row table with 6 columns (425 tokens) were not cut.
 - Before each request, the page counts the tokens of every turn (wllama's tokenizer, 5 more per message for the template, 512 per image). It drops the oldest turns until the history fits in 16,384 tokens minus the system turn, the tool list and the answer limit. A single message that does not fit is refused, and its text and image go back into the input.
 - Load uses `loadModelFromUrl` with the plain `resolve/<revision>/<file>` URLs. Before the first download the page asks for persistent storage (`navigator.storage.persist()`) and checks free space (`navigator.storage.estimate()`). "Remove the downloaded model" clears wllama's cache and reloads the page.
-- One large number shows what is happening now: the gigabytes that have arrived, then the writing speed. When the answer ends, the number shrinks to the size of the text. The tokens written, the reading speed and the context used, from llama.cpp's `timings`, wait in Options.
-- An error takes the place of the headline or of the message field: it says what failed and what still works, and it has one button with the next step.
+- One large number shows what is happening now: the gigabytes that have arrived, then the writing speed. When the answer ends, the last speed stays. The tokens written, the reading speed and the context used, from llama.cpp's `timings`, wait in Options.
+- An error stands above the message field and takes the place of its button. What you typed stays in the field. The error says what failed and what still works, and it has one button with the next step.
 
-## The water
+## The first screen
 
-The window is still water, seen from straight above. Two opaque blocks float in it: the answer, which grows with its text, and the message field. Every ring on the water stands for something that happened:
+The first screen is the chat itself. The message field stands at the bottom of the window from the start, and it stays there during the download, when the model is ready and in the chat. You can type or choose an example question at once. The button in the field downloads the model and names its size. Enter in the field only moves the focus to that button, so no download starts without it. If a question is in the field when you press the button, or if you press Send during the download, the question goes into the conversation and the model answers it when it is ready. If the download fails, the question goes back into the field.
 
-- Each word of the answer drops one ring at the place where it is written, a longer word a stronger one. The rings run under both blocks and come out on the other side. A slow computer draws wide water, a fast one draws dense water. Reasoning drops weaker rings.
-- A question falls like a stone. While the page waits for the first question, a drop falls every 0.9 s. When the answer ends, nothing falls and the water comes to rest.
-- During the download, one drop falls for each percent, and the place of the drop walks once around a circle. When the model is ready, the whole circle falls at once.
-- The pointer and typing leave small rings. The theme change is one circle with a hard edge that opens from its button.
+The picture is the model file, `Qwen3.5-2B-Q4_0.gguf`, drawn to scale in the order of its bytes, row by row from the top left. The small block is the header with the tokenizer, the large one is the embedding table (417 MB, one third of the file), and the rows below it are the tensors of the 24 layers. The sizes come from the header of the pinned file, read on 2026-12-29. A tensor smaller than 0.2 MB is drawn as part of its neighbour. wllama downloads the file from the first byte to the last, so the blocks fill in the order in which the bytes arrive: the filled share is the share that has arrived. A new model file needs new sizes in `model-file.js`; a test compares their sum with `MODEL_BYTES`.
 
-`water.js` solves the wave equation on a 384 by 384 field in half-float textures, 120 steps a second, with a nine-point stencil that keeps the rings round and an edge that lets them leave. A second shader reads the slope of that field with a cubic filter, so the rings stay smooth at any size, and lights it: one broad soft sky, a dark side, and a narrow bright side whose lightness ends at 80%. Where a drop has just hit, the light is dimmed, so the eye goes to the ring and not to the splash. It draws at most 2.1 million pixels, 30 frames a second, and every frame for a moment after a resize or a theme change. It times two frames before it starts and lowers the resolution, or gives up, on a slow graphics chip. It draws nothing in a hidden tab. Without WebGL2 or `EXT_color_buffer_float`, CSS gradients draw still rings in its place.
-
-The two switches in the corner set the motion and the theme. The system settings (`prefers-reduced-motion`, `prefers-color-scheme`) decide first, then the switch. The page keeps the choice in `localStorage` as `llm:motion` (`on` or `off`) and `llm:theme` (`light` or `dark`), because every page of netbr3ak.github.io shares one storage. With motion off, the water is one still picture with its rings.
-
-Cost for the model on the Mac M2, 2026-12-24, on the plain host below, the same question, a pause of 45 s between page loads: 20.3 and 20.2 tokens/s with the water moving, 20.2 and 20.6 with it stopped. That is inside the spread between runs of one setting.
+Nothing on the page moves on its own, so it has no motion switch. The switch in the corner sets the theme. The system setting (`prefers-color-scheme`) decides first, then the switch. The page keeps the choice in `localStorage` as `llm:theme` (`light` or `dark`), because every page of netbr3ak.github.io shares one storage.
 
 ## Measurements
 
