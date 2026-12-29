@@ -57,7 +57,6 @@ main > * { pointer-events: auto; }
 #slab { position: relative; container-type: inline-size; padding: var(--pad) var(--pad) max(var(--pad), env(safe-area-inset-bottom)); background: var(--slab); }
 h2, [data-scene=first] #alert strong { display: block; margin: -.1em 0 0 -.04em; font-size: min(var(--title), 12.6cqi); line-height: 1.02; letter-spacing: -.035em; word-spacing: .06em; font-weight: 600; text-wrap: balance; }
 #intro p { margin: 1rem 0; max-width: 34em; text-wrap: pretty; }
-#download-note { margin: .625rem 0; }
 #ideas { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 #ideas button { padding-inline: .75rem; font-size: .875rem; }
 body:not([data-scene=ready]) #ideas, #slab:has(#alert:not([hidden])) #ideas { display: none; }
@@ -105,7 +104,7 @@ progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 #alert p { margin: 1rem 0 1.5rem; overflow-wrap: anywhere; }
 
-body:not([data-scene=first]) :is(#intro, #load, #more, #download-note), :is([data-scene=first], [data-scene=loading]) #composer, body:not([data-scene=chat]) #scroll, #alert:not([hidden]) ~ :is(#load, #composer, #download-note), #intro:has(~ #alert:not([hidden])) { display: none; }
+body:not([data-scene=first]) :is(#intro, #load, #more), :is([data-scene=first], [data-scene=loading]) #composer, body:not([data-scene=chat]) #scroll, #alert:not([hidden]) ~ :is(#load, #composer), #intro:has(~ #alert:not([hidden])) { display: none; }
 :is([data-scene=ready], [data-scene=chat]) #slab { padding-top: 1.25rem; padding-bottom: max(1.25rem, env(safe-area-inset-bottom)); }
 [data-scene=chat] main { height: 100dvh; padding-top: var(--bar); justify-content: space-between; gap: 1rem; }
 [data-scene=chat] h1 { width: var(--column); border-bottom: 1px solid var(--line); }
@@ -864,7 +863,6 @@ setInterval(() => { if (!downloading && !log.childElementCount) pool?.drop(rest(
     <p id="status" role="status">Checking browser support…</p>
     <div id="alert" role="alert" hidden></div>
     <button id="load" disabled>Download 1.21 GB and start</button>
-    <small id="download-note">The model stays in this browser, so you normally download it once. The browser can remove it, for example when storage runs low. Image questions need a separate 668 MB download.</small>
     <div id="more">
       <details id="files">
         <summary>What is downloaded</summary>
