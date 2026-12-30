@@ -25,3 +25,19 @@ export function looping(text) {
   }
   return 0
 }
+
+const ITEM = /^(\s*)(?:[-*+]|(\d{1,9})[.)])\s+(?:\[([ xX])\]\s+)?(\S.*)$/
+
+export function listed(text) {
+  const parts = []
+  for (const line of text.split('\n')) {
+    const item = line.match(ITEM), last = parts.at(-1)
+    if (item) {
+      const [, indent, number, mark, text] = item
+      parts.push({ depth: indent.length, number: number && Number(number), box: mark && (mark === ' ' ? 'open' : 'done'), text })
+    } else if (typeof last === 'string') parts[parts.length - 1] += `\n${line}`
+    else if (last && /^\s{2,}\S/.test(line)) last.text += `\n${line.trim()}`
+    else if (line.trim()) parts.push(line)
+  }
+  return parts
+}

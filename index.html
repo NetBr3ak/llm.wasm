@@ -99,6 +99,10 @@ button:disabled { color: var(--muted); cursor: default; }
 .question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
 .prose, .thought > div { white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer > div > * + * { margin-top: 1rem; }
+.prose > :is(ol, ul) { margin-block: .75rem; }
+.prose :is(ol, ul) { padding-left: 1.75em; }
+.prose .open { list-style-type: "☐  "; }
+.prose .done { list-style-type: "☑  "; }
 pre, code { font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
 pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
@@ -129,7 +133,7 @@ label:has(:disabled) { color: var(--muted); }
 @media (forced-colors: active) { button, textarea { border: 1px solid; } #here { fill: CanvasText; } #missing { fill: GrayText; } }
 </style>
 <script type="module">
-import { oldestKept, collect, neutral, looping } from './history.js'
+import { oldestKept, collect, neutral, looping, listed } from './history.js'
 import { WIDTH, PITCH, lines } from './model-file.js'
 import CHAT_TEMPLATE from './template.jinja'
 
@@ -145,7 +149,7 @@ const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
 const MMPROJ_BYTES = 668_227_264
 const CONTEXT = 16384, ANSWER = 1536, THINKING_ANSWER = 2560, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
-const SYSTEM = "Reply in the user's language."
+const SYSTEM = "Reply in the user's language. Do not use tables."
 const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
 const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 4096 }
 const THINKING = {
@@ -220,13 +224,33 @@ function fail(title, text, label, act) {
 const reload = () => location.reload()
 const elsewhere = ['Copy the address', ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Copied' }, () => { target.textContent = location.href })]
 
+function inline(node, text) {
+  text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
+    if (i % 2 === 0) return node.append(part)
+    if (part.startsWith('`')) return node.append(el('code', part.slice(1, -1)))
+    node.append(el('strong', part.startsWith('#') ? part.replace(/^#+ /, '') : part.slice(2, -2)))
+  })
+  return node
+}
+
 function prose(text) {
   const block = el('div', '', 'prose')
-  text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
-    if (i % 2 === 0) return block.append(part)
-    if (part.startsWith('`')) return block.append(el('code', part.slice(1, -1)))
-    block.append(el('strong', part.startsWith('#') ? part.replace(/^#+ /, '') : part.slice(2, -2)))
-  })
+  let lists = []
+  for (const part of listed(text)) {
+    if (typeof part === 'string') {
+      lists = []
+      inline(block, part.trimEnd())
+      continue
+    }
+    const { depth, number, box, text } = part, tag = number === undefined ? 'ul' : 'ol'
+    lists = lists.filter(list => list.depth < depth || list.depth === depth && list.node.localName === tag)
+    if (lists.at(-1)?.depth !== depth) {
+      const node = el(tag)
+      ;(lists.at(-1)?.node.lastChild ?? block).append(node)
+      lists.push({ depth, node })
+    }
+    lists.at(-1).node.append(inline(Object.assign(el('li', '', box), number !== undefined && { value: number }), text))
+  }
   return block
 }
 
@@ -287,7 +311,8 @@ function render() {
   body.replaceChildren(...blocks(text))
   if (writing) {
     const line = body.lastChild ?? body
-    line.append(el('span', '', 'caret'))
+    const end = line.lastChild?.matches?.('ol, ul') ? [...line.querySelectorAll('li')].at(-1) : line
+    end.append(el('span', '', 'caret'))
     if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
   } else if (text.trim()) copyButton(body, text)
