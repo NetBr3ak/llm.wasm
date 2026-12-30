@@ -706,6 +706,8 @@ $('composer').addEventListener('submit', e => {
   status.textContent = 'Stopping the download'
   loading.abort()
 })
+load.addEventListener('click', e => { if (e.detail > 1) e.preventDefault() })
+for (const button of [load, remove]) button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault() })
 input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
   e.preventDefault()
