@@ -550,7 +550,7 @@ async function see() {
 async function begin(text, image) {
   try {
     if (image && !seeing()) {
-      const free = await room()
+      const free = await room(MMPROJ)
       if (free < MMPROJ_BYTES) return refuse(`Not enough storage: images need ${megabytes(MMPROJ_BYTES)}, this page can use ${megabytes(free)}.`)
       await see()
     }
@@ -595,10 +595,11 @@ function downloaded({ loaded, total }) {
   status.textContent = downloading ? 'Downloading Qwen3.5-2B. Keep this tab open.' : 'Starting Qwen3.5-2B'
 }
 
-async function room() {
+async function room(url) {
   await navigator.storage.persist?.().catch(() => false)
   const { quota, usage } = await navigator.storage.estimate()
-  return quota - usage
+  const stored = (await wllama.cacheManager.list()).find(({ name }) => name.endsWith(url.split('/').pop()))
+  return quota - usage + (stored?.size ?? 0)
 }
 
 async function loadModel(mmprojUrl) {
@@ -656,7 +657,7 @@ async function stopped() {
 async function download() {
   load.disabled = true
   try {
-    const free = await room()
+    const free = await room(MODEL)
     if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)} but this page can use ${megabytes(free)}. Free some space, then check again.`, 'Check again', download)
   } catch (error) {
     return fail('The page could not check the free storage.', `Nothing was downloaded. Reason: ${firstLine(error)}.`, 'Check again', download)
