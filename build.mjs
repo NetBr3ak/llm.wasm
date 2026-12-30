@@ -21,5 +21,6 @@ writeFileSync('dist/mcp.js', mcp)
 writeFileSync('dist/mcp.js.br', brotli(mcp))
 writeFileSync('dist/isolate.js', (await transform(readFileSync('isolate.js', 'utf8'), { loader: 'js', minify: true })).code)
 copyFileSync('og.png', 'dist/og.png')
+copyFileSync('LICENSE', 'dist/LICENSE')
 const kb = bytes => `${(bytes / 1024).toFixed(1)} KB`
 console.log(`dist/index.html ${kb(html.length)}, ${kb(gzipSync(html, { level: 9 }).length)} with gzip, ${kb(brotli(html).length)} with Brotli 11`)

@@ -12,6 +12,7 @@
 <meta property="og:description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="copyright" content="Copyright 2026 Szymon Jędryczko, Apache License 2.0, see LICENSE. Contains the chat template of Qwen3.5 (Alibaba Cloud, Apache License 2.0), changed so that every answer keeps its thinking block.">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23086365' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23fff' d='M6 7h20v4H6zM6 14h6v4H6zM14 14h12v4H14zM6 21h11v4H6zM19 21h7v4h-7z'/%3E%3C/svg%3E">
 <style>
@@ -172,7 +173,7 @@ const engine = {}
 const REMOVE = remove.textContent, CLEAR = clear.textContent
 
 let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
-let turns = [], transcript = [], selection = 0
+let turns = [], transcript = [], selection = 0, before
 
 const root = document.documentElement
 const system = matchMedia('(prefers-color-scheme: dark)')
@@ -342,14 +343,17 @@ function againButton() {
   const button = el('button', 'Try again', 'again')
   button.onclick = () => {
     if (busy) return
-    const { text, image } = takeBack()
-    post(text, image)
+    const turn = turns.at(-1), lines = transcript.slice(turn.at), range = lastTurn()
+    turns.pop()
+    transcript.length = turn.at
+    before = { turn, lines, nodes: range.extractContents() }
+    post(turn.text, turn.image)
   }
   return button
 }
 
 function render() {
-  const { text, reasoning, thought, body, writing } = answer
+  const { text, reasoning, calls, thought, body, writing } = answer
   thought.hidden = !reasoning.trim()
   thought.lastChild.textContent = reasoning.trim()
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
@@ -360,9 +364,10 @@ function render() {
     end.append(el('span', '', 'caret'))
     if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
-  } else if (text.trim()) {
+  } else if (text.trim() || !calls.length) {
     const actions = el('div', '', 'actions')
-    actions.append(copyButton(text, body), againButton())
+    if (text.trim()) actions.append(copyButton(text, body))
+    actions.append(againButton())
     body.after(actions)
   }
   answer.frame = 0
@@ -385,7 +390,7 @@ function setBusy(on) {
   send.disabled = on && !ready
   think.disabled = on
   attach.disabled = swap.disabled = on || !ready
-  clear.disabled = save.disabled = on || !ready || !turns.length
+  clear.disabled = save.disabled = on || !ready || !transcript.length
   input.focus()
 }
 
@@ -455,22 +460,36 @@ async function attachImage(file) {
   }
 }
 
-function takeBack() {
-  const turn = turns.pop(), range = new Range()
-  transcript.length = turn.at
-  range.setStartBefore(turn.question)
+function lastTurn() {
+  const range = new Range()
+  range.setStartBefore(turns.at(-1).question)
   range.setEndAfter(log.lastChild)
-  for (const img of turn.question.querySelectorAll('img')) URL.revokeObjectURL(img.src)
-  range.deleteContents()
+  return range
+}
+
+function forgetImages(nodes) {
+  for (const img of nodes.querySelectorAll('img')) URL.revokeObjectURL(img.src)
+}
+
+function takeBack() {
+  const range = lastTurn(), turn = turns.pop()
+  transcript.length = turn.at
+  forgetImages(range.extractContents())
   answer = undefined
-  return turn
+  if (!before) return turn
+  turns.push(before.turn)
+  transcript.push(...before.lines)
+  log.append(before.nodes)
+  before = undefined
 }
 
 function refuse(text) {
   cancelAnimationFrame(answer?.frame)
   const turn = takeBack()
-  input.value = [turn.text, input.value].filter(Boolean).join('\n\n')
-  setAttached(turn.image ?? attachedImage)
+  if (turn) {
+    input.value = [turn.text, input.value].filter(Boolean).join('\n\n')
+    setAttached(turn.image ?? attachedImage)
+  }
   progress.hidden = true
   show('', '')
   setBusy(false)
@@ -561,7 +580,9 @@ async function ask() {
     render()
     const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
     if (calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
-    transcript.push(`## ${running.name}\n\n${answer.text.trim()}`)
+    if (answer.text.trim()) transcript.push(`## ${running.name}\n\n${answer.text.trim()}`)
+    if (before) forgetImages(before.nodes)
+    before = undefined
     await add(message)
     if (message.tool_calls) return await useTools(calls)
     setBusy(false)
@@ -595,12 +616,14 @@ async function change(target, mmprojUrl) {
   progress.value = 0
   progress.hidden = false
   status.textContent = `Downloading ${target.name}${mmprojUrl ? ' and its image reader' : ''}`
-  if (left(mmprojUrl ? [target, READER] : [target])) await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal })
+  if (left(mmprojUrl ? [target, READER] : [target])) await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal }).catch(error => {
+    controller.abort()
+    throw error
+  })
   controller.signal.throwIfAborted()
   progress.removeAttribute('value')
   status.textContent = `Loading ${target.name}${mmprojUrl ? ' with its image reader' : ''}. Stop works again after this.`
   running = undefined
-  await wllama.exit()
   await loadModel(target, mmprojUrl).catch(async error => {
     if (previous) await loadModel(previous, previousReader)
     throw new Error(firstLine(error))
@@ -644,6 +667,7 @@ function post(text, image) {
   if (image) question.prepend(Object.assign(document.createElement('img'), { src: URL.createObjectURL(image), alt: 'Your image' }))
   setBusy(true)
   show('', '')
+  log.querySelector('.again')?.remove()
   log.append(question)
   stuck = true
   byHand = false
@@ -667,7 +691,8 @@ function downloaded({ loaded, total }) {
 }
 
 async function survey() {
-  stored = await wllama.cacheManager.list()
+  const files = await wllama.cacheManager.list()
+  stored = await Promise.all(files.map(async file => ({ ...file, size: file.metadata.originalURL ? file.size : (await wllama.cacheManager.readMetadata(`__partial__${file.name}`))?.contiguous ?? file.size })))
   remove.disabled = !stored.length
 }
 
@@ -680,9 +705,18 @@ async function room() {
 
 async function loadModel(target, mmprojUrl) {
   engine.default = engine.wasm ??= await verified(engineFile())
-  const cached = (await wllama.modelManager.getModels()).find(({ url }) => url === target.url)
-  await wllama.loadModelFromUrl({ url: target.url, mmprojUrl: mmprojUrl ?? cached?.mmprojUrl }, {
+  const options = {
     n_ctx: CONTEXT, n_parallel: 1, ...(!gpu && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded, signal: loading?.signal,
+  }
+  const file = !mmprojUrl && stored.find(({ metadata, size }) => metadata.originalURL === target.url && metadata.originalSize === size)
+  const load = async more => {
+    await wllama.exit()
+    if (file) await wllama.loadModel([await wllama.cacheManager.open(file.name)], { ...options, ...more })
+    else await wllama.loadModelFromUrl({ url: target.url, mmprojUrl }, { ...options, ...more })
+  }
+  await load().catch(error => {
+    if (gpu || !crossOriginIsolated || target === LARGE || loading?.signal.aborted) throw error
+    return load({ n_threads: 1 })
   })
   running = target
 }
@@ -696,19 +730,20 @@ async function start() {
   status.textContent = `Starting ${model.name}`
   try {
     await loadModel(model)
-  } catch (error) {
-    scene('first')
-    const whole = onDevice === model.bytes
     await survey()
+  } catch (error) {
+    const whole = onDevice === model.bytes, stopping = loading?.signal.aborted
+    loading?.abort()
+    scene('first')
+    await survey().catch(() => {})
     offer()
-    swap.disabled = false
     if (busy) refuse('')
-    if (loading?.signal.aborted) return stopped()
+    swap.disabled = false
+    if (stopping) return stopped()
     if (model === LARGE && whole) return fail(`${model.name} did not start.`, `This device may not have enough free memory for it. ${SMALL.name} needs about half as much. Reason: ${firstLine(error)}.`, `Use ${label(SMALL)}`, () => { choose(SMALL); download() })
     return fail('The model did not load.', `The page still works and nothing you wrote is lost. Reason: ${firstLine(error)}.`, 'Try again', () => download())
   }
   ready = true
-  await survey()
   offer()
   progress.hidden = true
   show('', '')
@@ -763,19 +798,32 @@ async function download() {
 async function askForThreads() {
   try {
     if (crossOriginIsolated || sessionStorage['llm:threads']) return false
-    await navigator.serviceWorker.register('isolate.js')
-    await navigator.serviceWorker.ready
     sessionStorage['llm:threads'] = 'asked'
+    const { installing, waiting, active } = await navigator.serviceWorker.register('isolate.js')
+    const worker = installing ?? waiting ?? active
+    if (worker.state !== 'activated') await Promise.race([new Promise(done => worker.addEventListener('statechange', () => ['activated', 'redundant'].includes(worker.state) && done())), new Promise(done => setTimeout(done, 3000))])
+    if (worker.state !== 'activated') return false
+    addEventListener('pagehide', () => { sessionStorage['llm:draft'] = input.value }, { once: true })
     return true
   } catch {
     return false
   }
 }
 
+function takeDraft() {
+  try {
+    input.value ||= sessionStorage['llm:draft'] ?? ''
+    delete sessionStorage['llm:draft']
+  } catch {}
+}
+
 async function boot() {
-  let module, cached
+  let module
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}. A current Chrome, Edge or Firefox has it.`, ...elsewhere)
+  gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
+  if (!gpu && await askForThreads()) return reload()
+  takeDraft()
   try {
     module = await import(await verified(WLLAMA))
     LogLevel = module.LogLevel
@@ -785,20 +833,17 @@ async function boot() {
   try {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
-    cached = (await wllama.modelManager.getModels()).map(({ url }) => url)
     await survey()
   } catch (error) {
     return fail('This window has no storage.', `The model needs a place on this device. Open the page in a window that is not private. Reason: ${firstLine(error)}.`, ...elsewhere)
   }
-  gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
-  if (!gpu && await askForThreads()) return reload()
   if (!gpu) $('slow').textContent = ' This browser runs the model on the processor, so answers will come slowly.'
   if (engineFile() === COMPAT) $('engine').textContent = '3.4 MB'
   const strong = gpu || crossOriginIsolated
   swap.hidden = !strong
-  if (!strong || choice === SMALL.name || !choice && (small() || !cached.includes(LARGE.url) && cached.includes(SMALL.url))) model = SMALL
+  if (!strong || choice === SMALL.name || !choice && (small() || left([LARGE]) && !left([SMALL]))) model = SMALL
   offer()
-  if (cached.includes(model.url)) return start()
+  if (!left([model])) return start()
   status.textContent = describe()
   load.disabled = swap.disabled = false
 }
@@ -858,7 +903,9 @@ $('ideas').addEventListener('click', ({ target }) => {
 swap.addEventListener('click', () => {
   sheet.hidePopover()
   choose(model === LARGE ? SMALL : LARGE)
-  if (ready) status.textContent = `Your next message goes to ${model.name}.${left([model]) ? ` It downloads ${size(left([model]))} first.` : ''}`
+  if (!ready) return
+  if (attachedImage || turns.some(turn => turn.image)) status.textContent = `${SMALL.name} reads images, so it answers here. ${model.name} answers from the next chat.`
+  else status.textContent = `Your next message goes to ${model.name}.${left([model]) ? ` It downloads ${size(left([model]))} first.` : ''}`
 })
 async function forget() {
   sheet.hidePopover()
@@ -896,7 +943,7 @@ clear.addEventListener('click', ({ detail }) => {
   transcript = []
   input.value = ''
   setAttached()
-  for (const img of log.querySelectorAll('img')) URL.revokeObjectURL(img.src)
+  forgetImages(log)
   log.replaceChildren()
   scroll.scrollTop = 0
   stuck = true

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 
 const port = +(process.env.PORT ?? 8080)
 const isolation = process.env.PLAIN ? {} : { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }
-const FILES = { '/': 'index.html', '/index.html': 'index.html', '/mcp.js': 'mcp.js' }
+const FILES = { '/': 'index.html', '/index.html': 'index.html', '/mcp.js': 'mcp.js', '/isolate.js': 'isolate.js' }
 
 createServer(async (req, res) => {
   const file = FILES[new URL(req.url, 'http://x').pathname]
