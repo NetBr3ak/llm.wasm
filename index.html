@@ -104,6 +104,7 @@ button:disabled { color: var(--muted); cursor: default; }
 .prose .open { list-style-type: "☐  "; }
 .prose .done { list-style-type: "☑  "; }
 pre, code { font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
+hr { border: 0; border-top: 1px solid var(--line); }
 pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
 summary { width: fit-content; cursor: pointer; }
@@ -133,7 +134,7 @@ label:has(:disabled) { color: var(--muted); }
 @media (forced-colors: active) { button, textarea { border: 1px solid; } #here { fill: CanvasText; } #missing { fill: GrayText; } }
 </style>
 <script type="module">
-import { oldestKept, collect, neutral, looping, listed } from './history.js'
+import { oldestKept, collect, neutral, looping, listed, sections } from './history.js'
 import { WIDTH, PITCH, lines } from './model-file.js'
 import CHAT_TEMPLATE from './template.jinja'
 
@@ -149,7 +150,7 @@ const MODEL_BYTES = 1_214_873_856
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
 const MMPROJ_BYTES = 668_227_264
 const CONTEXT = 16384, ANSWER = 1536, THINKING_ANSWER = 2560, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
-const SYSTEM = "Reply in the user's language. Do not use tables."
+const SYSTEM = "Reply in the user's language."
 const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
 const DRY = { dry_multiplier: 0.8, dry_base: 1.75, dry_allowed_length: 2, dry_penalty_last_n: 4096 }
 const THINKING = {
@@ -254,12 +255,12 @@ function prose(text) {
   return block
 }
 
+const fixed = text => Object.assign(el('pre', text), { tabIndex: 0 })
+
 function blocks(text) {
-  return text.split(/```[^\n]*\n?/).flatMap((part, i) => {
-    if (i % 2) return [Object.assign(el('pre', part.replace(/\n$/, '')), { tabIndex: 0 })]
-    const plain = part.replace(/^\n+|\n+$/g, '')
-    return plain ? [prose(plain)] : []
-  })
+  return text.split(/```[^\n]*\n?/).flatMap((part, i) => i % 2
+    ? fixed(part.replace(/\n$/, ''))
+    : sections(part).map(section => typeof section === 'string' ? prose(section) : section.rule ? el('hr') : fixed(section.table)))
 }
 
 let stuck = true, byHand = false
@@ -310,7 +311,7 @@ function render() {
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
   body.replaceChildren(...blocks(text))
   if (writing) {
-    const line = body.lastChild ?? body
+    const line = body.querySelector(':scope > :last-child:not(hr)') ?? body
     const end = line.lastChild?.matches?.('ol, ul') ? [...line.querySelectorAll('li')].at(-1) : line
     end.append(el('span', '', 'caret'))
     if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')

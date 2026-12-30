@@ -41,3 +41,22 @@ export function listed(text) {
   }
   return parts
 }
+
+const BREAK = /^([^\n|]*\|[^\n]*\n(?=[^\n|]*\|)(?=[^\n-]*-)[ \t:|-]+(?:\n[^\n|]*\|[^\n]*)*|[ \t]*(?:(?:\*[ \t]*){3,}|(?:-[ \t]*){3,}|(?:_[ \t]*){3,}))$/m
+
+function aligned(table) {
+  const [head, , ...rest] = table.split('\n').map(line => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(cell => cell.trim()))
+  const rows = [head, ...rest], widths = []
+  for (const row of rows) row.forEach((cell, i) => { widths[i] = Math.max(widths[i] ?? 0, cell.length) })
+  const lines = rows.map(row => widths.map((width, i) => (row[i] ?? '').padEnd(width)).join(' | ').trimEnd())
+  lines.splice(1, 0, widths.map(width => '-'.repeat(width)).join('-|-'))
+  return lines.join('\n')
+}
+
+export function sections(text) {
+  return text.split(BREAK).flatMap((part, i) => {
+    if (i % 2) return part.includes('|') ? { table: aligned(part) } : { rule: true }
+    const plain = part.replace(/^\n+|\n+$/g, '')
+    return plain || []
+  })
+}
