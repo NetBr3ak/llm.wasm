@@ -117,7 +117,7 @@ summary { width: fit-content; cursor: pointer; }
 textarea { flex: 1 1 24rem; min-width: 0; max-height: min(12rem, 30svh); padding: 1rem; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; resize: none; field-sizing: content; }
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea:focus-visible { outline: 0; }
-:is(#load, #send) { flex: 1 0 8rem; padding-inline: .75rem; }
+:is(#load, #send) { flex: 1 0 10rem; padding-inline: .75rem; }
 #attachment { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; }
 #preview { height: 4rem; margin: 0; }
 #vision { flex: 1 1 8rem; }
@@ -860,7 +860,7 @@ boot()
       <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
       <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question"></textarea>
       <button type="button" id="options" popovertarget="sheet">Options</button>
-      <button id="load" disabled>Download 1.21 GB and start</button>
+      <button id="load" disabled>Download 1.21&nbsp;GB and start</button>
       <button type="submit" id="send">Send</button>
     </form>
     <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
