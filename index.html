@@ -89,8 +89,9 @@ progress::-moz-progress-bar { background: var(--accent); }
 button { min-height: 2.75rem; padding: .5rem 1.25rem; border: 0; border-radius: 0; background: var(--sunken); color: inherit; font: inherit; line-height: 1.25; font-weight: 600; cursor: pointer; }
 button:disabled { color: var(--muted); cursor: default; }
 @media (hover: hover) { button:hover:enabled { text-decoration: underline 2px; text-underline-offset: .25em; } }
-:is(#load, #send, #latest, #alert button):enabled { background: var(--accent); color: var(--on); }
-[data-scene=first] #send, body:not([data-scene=first]) #load, #alert:not([hidden]) ~ #composer :is(#load, #send) { display: none; }
+:is([data-scene=first] #load, #send, #latest, #alert button):enabled { background: var(--accent); color: var(--on); }
+[data-scene=first] #send, body:not([data-scene=first]) #load:disabled, [data-scene=loading] #load:enabled ~ #send:disabled, #alert:not([hidden]) ~ #composer :is(#load, #send) { display: none; }
+[data-scene=loading] #load { border-left: 2px solid var(--slab); }
 #latest { position: absolute; bottom: calc(100% + 1rem); right: var(--pad); }
 
 .question { padding: 1.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -157,8 +158,9 @@ const FEATURES = {
 }
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}
+const OFFER = load.textContent
 
-let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, busy = false, ready = false, halted = false, rounds = 0
+let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, busy = false, ready = false, halted = false, rounds = 0
 let turns = [], selection = 0
 
 const root = document.documentElement
@@ -559,6 +561,7 @@ function downloaded({ loaded, total }) {
   if (!downloading) show('', '')
   else total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${megabytes(total)}`)
   if (ready) return
+  if (!downloading) load.disabled = true
   if (loaded - onDevice > 1e6 || loaded < onDevice || !downloading) paint(loaded)
   status.textContent = downloading ? 'Downloading Qwen3.5-2B. Keep this tab open.' : 'Starting Qwen3.5-2B'
 }
@@ -572,7 +575,7 @@ async function room() {
 async function loadModel(mmprojUrl) {
   engine.default = engine.wasm ??= await verified(engineFile())
   return await wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }, {
-    n_ctx: CONTEXT, n_parallel: 1, ...(webkit && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded,
+    n_ctx: CONTEXT, n_parallel: 1, ...(webkit && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded, signal: loading?.signal,
   })
 }
 
@@ -587,8 +590,10 @@ async function start(mmprojUrl) {
     await loadModel(mmprojUrl)
   } catch (error) {
     scene('first')
+    load.textContent = OFFER
     remove.disabled = false
     if (busy) refuse('')
+    if (loading?.signal.aborted) return stopped()
     return fail('The model did not load.', `The page still works and nothing you wrote is lost. Reason: ${firstLine(error)}.`, 'Try again', () => download())
   }
   ready = true
@@ -606,6 +611,19 @@ async function start(mmprojUrl) {
   begin(turns[0].text, turns[0].image)
 }
 
+async function describe() {
+  const stored = (await wllama.cacheManager.list()).length > 0
+  remove.disabled = !stored
+  return stored ? 'Part of Qwen3.5-2B is stored on this device.' : 'Qwen3.5-2B is not on this device yet.'
+}
+
+async function stopped() {
+  progress.hidden = true
+  show('', '')
+  status.textContent = `Download stopped. ${await describe()}`
+  load.disabled = false
+}
+
 async function download() {
   load.disabled = true
   try {
@@ -615,13 +633,16 @@ async function download() {
     return fail('The page could not check the free storage.', `Nothing was downloaded. Reason: ${firstLine(error)}.`, 'Check again', download)
   }
   alert.hidden = true
+  loading = new AbortController()
+  load.textContent = 'Cancel'
+  load.disabled = onDevice === MODEL_BYTES
   start()
   if (input.value.trim()) submit()
   else send.focus()
 }
 
 async function boot() {
-  let module, cached
+  let module, cached, state
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}. A current Chrome, Edge or Firefox has it.`, ...elsewhere)
   try {
@@ -634,6 +655,7 @@ async function boot() {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
     cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
+    state = await describe()
   } catch (error) {
     return fail('This window has no storage.', `The model needs a place on this device. Open the page in a window that is not private. Reason: ${firstLine(error)}.`, ...elsewhere)
   }
@@ -644,13 +666,16 @@ async function boot() {
     paint(MODEL_BYTES)
     return start(cached.mmprojUrl)
   }
-  status.textContent = 'Qwen3.5-2B is not on this device yet.'
+  status.textContent = state
   load.disabled = false
 }
 
 $('composer').addEventListener('submit', e => {
   e.preventDefault()
-  e.submitter === load ? download() : submit()
+  if (e.submitter !== load) return submit()
+  if (document.body.dataset.scene === 'first') return download()
+  status.textContent = 'Stopping the download'
+  loading.abort()
 })
 input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
