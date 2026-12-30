@@ -223,7 +223,7 @@ const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(b
 const label = ({ name, bytes }) => `${name}, ${size(bytes)}`
 const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
-const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(({ name }) => name.endsWith(url.split('/').pop()))?.size ?? 0)), 0)
+const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(file => file.url === url)?.size ?? 0)), 0)
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
 const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
 const webkit = navigator.vendor === 'Apple Computer, Inc.' || /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -544,8 +544,16 @@ async function useTools(calls) {
   log.append(note)
   for (const [i, call] of calls.entries()) await add({ role: 'tool', tool_call_id: call.id, content: neutral(results[i]) })
   if (!halted) return ask()
+  ended('Stopped.')
+}
+
+function ended(text) {
+  if (before) return refuse(`${text} The earlier answer is back.`)
+  const actions = el('div', '', 'actions')
+  actions.append(againButton())
+  log.append(actions)
   setBusy(false)
-  status.textContent = 'Stopped.'
+  status.textContent = text
 }
 
 function forgetBefore({ question }) {
@@ -581,10 +589,11 @@ async function ask() {
     const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
     if (calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
     if (answer.text.trim()) transcript.push(`## ${running.name}\n\n${answer.text.trim()}`)
-    if (before) forgetImages(before.nodes)
-    before = undefined
     await add(message)
     if (message.tool_calls) return await useTools(calls)
+    if (before && !answer.text.trim()) return refuse(halted ? 'Stopped. The earlier answer is back.' : 'No new answer came. The earlier one is back.')
+    if (before) forgetImages(before.nodes)
+    before = undefined
     setBusy(false)
     const cut = timings ? summarize(timings, finish) : ''
     if (answer.looped) status.textContent = 'Stopped: the answer started repeating itself.'
@@ -596,13 +605,13 @@ async function ask() {
 }
 
 function full() {
-  setBusy(false)
-  status.textContent = 'Stopped: the tool results are too long for the model. Ask a narrower question.'
+  ended('Stopped: the tool results are too long for the model. Ask a narrower question.')
 }
 
 function failed(error) {
   if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? 'Stopped.' : `The model stopped: ${firstLine(error)}.`)
   cancelAnimationFrame(answer?.frame)
+  if (before) takeBack()
   if (answer?.writing) {
     answer.writing = false
     render()
@@ -692,7 +701,11 @@ function downloaded({ loaded, total }) {
 
 async function survey() {
   const files = await wllama.cacheManager.list()
-  stored = await Promise.all(files.map(async file => ({ ...file, size: file.metadata.originalURL ? file.size : (await wllama.cacheManager.readMetadata(`__partial__${file.name}`))?.contiguous ?? file.size })))
+  stored = await Promise.all(files.map(async file => {
+    if (file.metadata.originalURL) return { ...file, url: file.metadata.originalURL }
+    const partial = await wllama.cacheManager.readMetadata(`__partial__${file.name}`)
+    return { ...file, url: partial?.originalURL, size: partial?.contiguous ?? file.size }
+  }))
   remove.disabled = !stored.length
 }
 
@@ -799,11 +812,13 @@ async function askForThreads() {
   try {
     if (crossOriginIsolated || sessionStorage['llm:threads']) return false
     sessionStorage['llm:threads'] = 'asked'
-    const { installing, waiting, active } = await navigator.serviceWorker.register('isolate.js')
-    const worker = installing ?? waiting ?? active
-    if (worker.state !== 'activated') await Promise.race([new Promise(done => worker.addEventListener('statechange', () => ['activated', 'redundant'].includes(worker.state) && done())), new Promise(done => setTimeout(done, 3000))])
-    if (worker.state !== 'activated') return false
-    addEventListener('pagehide', () => { sessionStorage['llm:draft'] = input.value }, { once: true })
+    const late = new Promise(done => setTimeout(done, 3000)), registration = await Promise.race([navigator.serviceWorker.register('isolate.js'), late])
+    const worker = registration?.installing ?? registration?.waiting ?? registration?.active
+    if (worker && worker.state !== 'activated') await Promise.race([new Promise(done => worker.addEventListener('statechange', () => ['activated', 'redundant'].includes(worker.state) && done())), late])
+    if (worker?.state !== 'activated') return false
+    const keepDraft = () => { sessionStorage['llm:draft'] = input.value }
+    keepDraft()
+    addEventListener('pagehide', keepDraft, { once: true })
     return true
   } catch {
     return false
