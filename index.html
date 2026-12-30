@@ -60,7 +60,6 @@ figure { margin-top: .5rem; }
 #file { display: block; width: 100%; }
 #missing { fill: var(--line); }
 #here { fill: var(--file); }
-figcaption { margin-top: .5rem; color: var(--muted); }
 @media (max-width: 63.99rem) { figure { display: none; } }
 @media (min-width: 64rem) {
   body { font-size: 1.125rem; }
@@ -82,7 +81,7 @@ progress::-webkit-progress-bar { background: none; }
 progress::-webkit-progress-value { background: var(--accent); }
 progress::-moz-progress-bar { background: var(--accent); }
 #alert strong { font-size: 1.5rem; line-height: 1.25; }
-#alert:not([hidden]) ~ #state:has(b:empty):has(#status:empty) { display: none; }
+#state:has(b:empty):has(#status:empty) { min-height: 0; }
 #alert { padding-bottom: .5rem; }
 #alert p { margin: .5rem 0 1rem; overflow-wrap: anywhere; }
 
@@ -659,7 +658,7 @@ async function start(mmprojUrl) {
 async function describe() {
   const stored = (await wllama.cacheManager.list()).length > 0
   remove.disabled = !stored
-  return stored ? 'Part of Qwen3.5-2B is stored on this device.' : 'Qwen3.5-2B is not on this device yet.'
+  return stored ? 'Part of Qwen3.5-2B is stored on this device.' : ''
 }
 
 async function stopped() {
@@ -841,8 +840,8 @@ boot()
 <main>
   <div id="scroll" tabindex="0">
     <div id="intro">
-      <h2>Ask. It answers on your device.</h2>
-      <p>The language model runs in this tab. Your messages stay here unless you connect a tool server. A model this small makes mistakes.<span id="slow"></span></p>
+      <h2>Chat with a model on your device</h2>
+      <p>Messages stay in this tab unless you connect a tool server. A model this small makes mistakes.<span id="slow"></span></p>
       <div id="ideas" role="group" aria-label="Example prompts">
         <button type="button">Explain how a solar panel works in three sentences.</button>
         <button type="button">Draft a short email to reschedule a meeting from Tuesday to Thursday.</button>
@@ -863,8 +862,7 @@ boot()
     </div>
     <div id="log" role="log" aria-label="Conversation"></div>
     <figure>
-      <svg id="file" aria-hidden="true"><path id="missing"/><path id="here"/></svg>
-      <figcaption>The model file to scale: each of its 151 largest tensors is one block.</figcaption>
+      <svg id="file" role="img" aria-label="The Qwen3.5-2B model file as blocks, each the size of one of its parts. Filled blocks are downloaded."><path id="missing"/><path id="here"/></svg>
     </figure>
   </div>
   <section id="slab" aria-label="Chat">
@@ -878,7 +876,7 @@ boot()
       <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
       <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question"></textarea>
       <button type="button" id="options" popovertarget="sheet">Options</button>
-      <button id="load" disabled>Download 1.21&nbsp;GB and start</button>
+      <button id="load" disabled>Download Qwen3.5-2B, 1.21&nbsp;GB</button>
       <button type="submit" id="send">Send</button>
     </form>
     <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
