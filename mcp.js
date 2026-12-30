@@ -116,7 +116,7 @@ export function panel(button) {
   form.popover = 'auto'
   form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<label for="mcp-url">MCP server address</label><div><input id="mcp-url" autofocus type="url" required placeholder="Streamable HTTP address"><button>Connect</button></div><p aria-live="polite">The server can receive parts of your chat. It must allow this page (CORS) and work without a login.</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
+  form.innerHTML = '<label for="mcp-url">MCP server address (Streamable HTTP)</label><div><input id="mcp-url" autofocus type="url" required placeholder="https://"><button>Connect</button></div><p aria-live="polite">The server can receive parts of your chat. It must allow this page (CORS) and work without a login.</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
   const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
   const submit = form.querySelector('div button')
   const hint = note.textContent
