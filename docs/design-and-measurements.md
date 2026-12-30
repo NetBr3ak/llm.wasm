@@ -68,7 +68,7 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 | `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
 | `build.mjs` | Minifies the CSS and bundles the script with esbuild, then writes `dist/index.html`, `dist/mcp.js` and Brotli 11 copies of both. |
 | `serve.mjs` | Local server with COOP and COEP. |
-| `vercel.json` | Configuration for hosting on Vercel, not used now. The headers (COOP and COEP; `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no other site can show the page in a frame; GitHub Pages cannot send these either) and the routes that send the Brotli copies. |
+| `vercel.json` | Configuration for hosting on Vercel, not used now. `deploymentEnabled: false` stops a push from starting a deployment; remove it to host there again. The headers (COOP and COEP; `frame-ancestors 'none'` and `X-Frame-Options: DENY`, so no other site can show the page in a frame; GitHub Pages cannot send these either) and the routes that send the Brotli copies. |
 
 - Load settings: `n_ctx` 16384, `n_parallel` 1, `kv_unified` false. Flash attention, batch sizes and cache types stay at wllama's defaults. One chat needs one slot. With wllama's defaults (4 slots, one shared cache) llama.cpp warns that flash attention falls back to the processor; with one slot the warning is gone. The key-value cache in f16 takes 12 KiB per token on the 6 attention layers of this hybrid model, so 192 MiB at 16,384 tokens (from the GGUF metadata).
 - Sampling without Think first, for text and images, is sent per request with the field names that llama-server reads: `temperature` 0.6, `top_p` 0.95, `top_k` 20, `min_p` 0, `presence_penalty` 0. The reason is measured, see "Answers in Polish" below.
