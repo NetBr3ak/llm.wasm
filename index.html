@@ -199,7 +199,7 @@ function show(value, label) {
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 const count = n => n === 1 ? '1 token' : `${n} tokens`
 const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`
-const firstLine = error => String(error?.message ?? error).split('\n')[0]
+const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
 const size = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
 const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
@@ -807,7 +807,7 @@ $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp.panel($('tools'))
 }, error => {
   sheet.hidePopover()
-  status.textContent = `The tools did not load: ${error.message}. Reload the page.`
+  status.textContent = `The tools did not load: ${firstLine(error)}. Reload the page.`
 }), { once: true })
 
 dress()
