@@ -370,7 +370,10 @@ function setAttached(image) {
 }
 
 async function attachImage(file) {
-  if (attach.disabled) return
+  if (attach.disabled) {
+    if (document.body.dataset.scene === 'first') status.textContent = 'Start the model first, then add an image.'
+    return
+  }
   const current = ++selection
   if (!file?.type.startsWith('image/')) {
     status.textContent = 'Only images can be attached.'
@@ -740,6 +743,8 @@ detach.addEventListener('click', () => {
 $('ideas').addEventListener('click', ({ target }) => {
   const prompt = target.closest('button')?.textContent
   if (!prompt) return
+  const example = [...$('ideas').children].some(button => button.textContent === input.value)
+  if (example) input.value = ''
   input.setRangeText(input.value ? '\n\n' + prompt : prompt, input.value.length, input.value.length, 'end')
   input.focus()
 })
