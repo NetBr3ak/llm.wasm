@@ -16,13 +16,13 @@ How [llm.wasm](../README.md) works, why it is built this way, and how each numbe
 
 The page lives at https://netbr3ak.github.io/llm.wasm/, a static host that sends no COOP and no COEP header, so there wllama has one processor thread (measured below). `npm start` runs the same page on your computer, with both headers.
 
-The page is one HTML file, `dist/index.html`: 37,870 bytes, 14,152 bytes with gzip and 12,428 bytes with Brotli 11 (`node build.mjs` and node:zlib in Node.js 26, 2026-12-30). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses WebGPU in supported browsers and the processor on WebKit or when the browser has no usable GPU. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
+The page is one HTML file, `dist/index.html`: 38,831 bytes, 14,533 bytes with gzip and 12,796 bytes with Brotli 11 (`node build.mjs` and node:zlib in Node.js 26, 2026-12-30). The model runs in [wllama](https://github.com/ngxson/wllama) 4.0.0, which is llama.cpp compiled to WebAssembly. It uses WebGPU in supported browsers and the processor on WebKit or when the browser has no usable GPU. wllama is third-party code from jsDelivr; the page checks each of its files against a sha384 hash before it runs it (see below). What you type stays in the tab, unless you connect a tool server: then the model can put parts of the chat into the arguments of a tool call, and the server receives them (see Tools).
 
 What the page downloads (sizes on 2026-12-07, transfer sizes from curl). The model comes only after you press Download 1.21 GB and start, and the vision part only with the first image:
 
 | File | From | Size |
 |---|---|---|
-| The page | the host, or your computer with `npm start` | 37,870 bytes (2026-12-30) |
+| The page | the host, or your computer with `npm start` | 38,831 bytes (2026-12-30) |
 | wllama `esm/index.min.js` | jsDelivr | 119,399 bytes, 30,420 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,838,652 bytes, 2,348,721 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 17,641,894 bytes, 3,535,742 sent with Brotli |
