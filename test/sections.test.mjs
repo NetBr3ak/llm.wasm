@@ -14,15 +14,15 @@ test('three or more equal marks alone on a line are a separator', () => {
   for (const line of ['* *', '--', '* - *', '- - - x']) assert.deepEqual(sections(line), [line])
 })
 
-test('the columns of a table line up', () => {
+test('a table is rows of cells', () => {
   assert.deepEqual(sections('Prices:\n| Phone | Price |\n|:--|--:|\n| Alpha 2 | 90 |\n| B | a \\| b | extra |\n| C |\n\nDone | here.'), [
     'Prices:',
-    { table: 'Phone   | Price  |\n--------|--------|------\nAlpha 2 | 90     |\nB       | a \\| b | extra\nC       |        |' },
+    { table: [['Phone', 'Price'], ['Alpha 2', '90'], ['B', 'a | b', 'extra'], ['C']] },
     'Done | here.',
   ])
 })
 
 test('a table without outer lines is a table, and a header alone is not yet one', () => {
-  assert.deepEqual(sections('Name | Age\n---|---\nEwa | 30'), [{ table: 'Name | Age\n-----|----\nEwa  | 30' }])
+  assert.deepEqual(sections('Name | Age\n---|---\nEwa | 30'), [{ table: [['Name', 'Age'], ['Ewa', '30']] }])
   assert.deepEqual(sections('| Name | Age |'), ['| Name | Age |'])
 })

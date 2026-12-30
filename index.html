@@ -105,6 +105,9 @@ button:disabled { color: var(--muted); cursor: default; }
 .prose .done { list-style-type: "☑  "; }
 pre, code { font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
 hr { border: 0; border-top: 1px solid var(--line); }
+.wide { overflow-x: auto; }
+.wide :is(th, td) { padding: .5rem 1rem .5rem 0; text-align: left; white-space: normal; }
+.wide th { font-weight: 600; }
 pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
 summary { width: fit-content; cursor: pointer; }
@@ -226,9 +229,10 @@ const reload = () => location.reload()
 const elsewhere = ['Copy the address', ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Copied' }, () => { target.textContent = location.href })]
 
 function inline(node, text) {
-  text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
+  text.split(/(\*\*[^*\n]+\*\*|(?<![\w*])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
     if (i % 2 === 0) return node.append(part)
     if (part.startsWith('`')) return node.append(el('code', part.slice(1, -1)))
+    if (/^\*[^*]/.test(part)) return node.append(el('em', part.slice(1, -1)))
     node.append(el('strong', part.startsWith('#') ? part.replace(/^#+ /, '') : part.slice(2, -2)))
   })
   return node
@@ -257,10 +261,21 @@ function prose(text) {
 
 const fixed = text => Object.assign(el('pre', text), { tabIndex: 0 })
 
+function grid(rows) {
+  const table = el('table'), wide = Object.assign(el('div', '', 'wide'), { tabIndex: 0 })
+  table.append(...rows.map((row, i) => {
+    const line = el('tr')
+    line.append(...rows[0].map((_, j) => inline(el(i ? 'td' : 'th'), row[j] ?? '')))
+    return line
+  }))
+  wide.append(table)
+  return wide
+}
+
 function blocks(text) {
   return text.split(/```[^\n]*\n?/).flatMap((part, i) => i % 2
     ? fixed(part.replace(/\n$/, ''))
-    : sections(part).map(section => typeof section === 'string' ? prose(section) : section.rule ? el('hr') : fixed(section.table)))
+    : sections(part).map(section => typeof section === 'string' ? prose(section) : section.rule ? el('hr') : grid(section.table)))
 }
 
 let stuck = true, byHand = false
