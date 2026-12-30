@@ -158,9 +158,9 @@ const FEATURES = {
 }
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}
-const OFFER = load.textContent
+const OFFER = load.textContent, REMOVE = remove.textContent
 
-let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, busy = false, ready = false, halted = false, rounds = 0
+let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
 let turns = [], selection = 0
 
 const root = document.documentElement
@@ -729,7 +729,12 @@ async function forget() {
   }
   reload()
 }
-remove.addEventListener('click', forget)
+remove.addEventListener('click', ({ detail }) => {
+  if (detail > 1) return
+  if (sure) return forget()
+  sure = true
+  remove.textContent = ready ? 'Remove 1.21\u00a0GB and this chat?' : 'Remove the stored files?'
+})
 clear.addEventListener('click', () => {
   sheet.hidePopover()
   turns = []
@@ -746,7 +751,12 @@ clear.addEventListener('click', () => {
   input.focus()
 })
 const main = document.querySelector('main')
-sheet.addEventListener('beforetoggle', ({ newState }) => { if (newState === 'closed') main.inert = false })
+sheet.addEventListener('beforetoggle', ({ newState }) => {
+  if (newState !== 'closed') return
+  main.inert = false
+  sure = false
+  remove.textContent = REMOVE
+})
 sheet.addEventListener('toggle', ({ newState }) => {
   main.inert = newState === 'open'
   const { activeElement } = document
@@ -832,7 +842,7 @@ boot()
   <button id="attach" disabled>Add an image</button>
   <button id="tools">Tools</button>
   <button id="clear" disabled>New chat</button>
-  <button id="remove" disabled>Remove the downloaded model</button>
+  <button id="remove" aria-live="polite" disabled>Remove the downloaded model</button>
   <button popovertarget="sheet" popovertargetaction="hide">Close</button>
 </div>
 <input type="file" id="picker" accept="image/*" hidden>
