@@ -1,6 +1,6 @@
 # llm.wasm
 
-Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wllama 4.0.0 (llama.cpp in WebAssembly, WebGPU when the browser has it), no framework. Public repository `NetBr3ak/llm.wasm`, with a paused Vercel project (`llm-wasm`): a push to `main` publishes nothing. The page lives at https://netbr3ak.github.io/llm.wasm/ (branch `gh-pages`), a host without COOP and COEP. Run it with `npm start`. README has the design and the measured numbers (each with method and date).
+Qwen3.5-2B chat in the browser, with image questions and optional MCP tools: wllama 4.0.0 (llama.cpp in WebAssembly, WebGPU when the browser has it), no framework. Public repository `NetBr3ak/llm.wasm`, with a paused Vercel project (`llm-wasm`): a push to `main` publishes nothing. The page lives at https://netbr3ak.github.io/llm.wasm/ (branch `gh-pages`), a host without COOP and COEP. Run it with `npm start`. docs/design-and-measurements.md has the design and the measured numbers (each with method and date).
 
 ## Commands
 
@@ -19,7 +19,7 @@ There is no automated browser test. Before a deploy, load the page in a browser 
 - The `Wllama` constructor starts its own feature check without `await`, so a failure there is an unhandled rejection. The page checks wasm exceptions and SIMD first (`FEATURES`, bytes copied from wllama's utils) and shows the card.
 - Sampling fields use the names llama-server reads (`temperature`, `top_p`, `top_k`, `min_p`, `presence_penalty`, `dry_*`). llama-server ignores unknown keys, so a wrong name does nothing and raises no error. It does check ranges: `dry_penalty_last_n` -1 fails the request. `reasoning_budget_message` must not end in `</think>`: llama.cpp puts the message in front of the end tag itself.
 - Only the `abortSignal` stops generation; leaving the stream loop does not. wllama checks it between steps, so Stop waits for up to one decode step or prompt batch.
-- llama-server reads the templated prompt with special tokens on. `neutral` (history.js) puts U+2060 after the `<` of every `<|` in typed text, tool results and MCP tool definitions before they reach the model. `<think>` and `<tool_call>` are plain text to the tokenizer and stay as they are; README says so, do not claim more.
+- llama-server reads the templated prompt with special tokens on. `neutral` (history.js) puts U+2060 after the `<` of every `<|` in typed text, tool results and MCP tool definitions before they reach the model. `<think>` and `<tool_call>` are plain text to the tokenizer and stay as they are; docs/design-and-measurements.md says so, do not claim more.
 - Earlier messages must stay byte-identical between requests, or the prompt cache reads the whole history again. `template.jinja` is the template from the pinned GGUF with one change: every assistant turn renders `<think>` with its reasoning (empty when thinking was off), so the cache matches the previous answer. Keep it equal to the GGUF template apart from that line; llama.cpp then warns at load that the template keeps reasoning, which is expected. A long answer can still miss: the tokenizer may split it into other tokens than the model wrote. Only the answer goes into history, never the reasoning; tool calls only when they ran.
 - mtmd decodes images with stb_image (no WebP, no AVIF): the page redraws every image to PNG, at most 1,024 px on the long side.
 - The cache entry of a model is matched by its URL and its `mmprojUrl`. The page downloads `mmproj-F16.gguf` with `cacheManager.download` (so the bar shows 668 MB, not 1.9 GB), then calls `exit()` and loads both again from OPFS.
@@ -31,7 +31,7 @@ There is no automated browser test. Before a deploy, load the page in a browser 
 
 ## Rules
 
-- No comments in code (owner, 2026-12-06): no `//`, `/* */` or `<!-- -->` in any code file, tests included. The why goes in README.
+- No comments in code (owner, 2026-12-06): no `//`, `/* */` or `<!-- -->` in any code file, tests included. The why goes in docs/design-and-measurements.md.
 - Commits: Conventional Commits, body in Polish, no long dashes.
 - Never edit a test to make it pass; a wrong test goes back with evidence.
 - No server: `dist/index.html` must work as one static file. COOP and COEP headers only add threads.

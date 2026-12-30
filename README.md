@@ -20,7 +20,7 @@ Your messages stay in the tab unless you connect a tool server. That server rece
 | What | Needed |
 |---|---|
 | Browser | A current Chrome, Edge or Firefox. The model was tested in Chromium and WebKit, not in Firefox or Edge. In Safari, on iOS and in some versions of Firefox it runs on the processor. The page says when a browser lacks a feature it needs. |
-| Storage | 1.21 GB that the browser lets the page use, and 668 MB more when you send the first image. A private window can refuse this. |
+| Storage | 1.21 GB that the browser lets the page use, and 668 MB more when you send the first image. A private window can refuse this. To free the space, choose Options, then Remove the downloaded model. |
 | Graphics | Optional. The page uses the graphics chip through WebGPU where the browser supports it. Otherwise the model runs on the processor, and answers come slowly. |
 | Memory | The minimum was not measured. The browser measurements below come from a computer with 8 GB. |
 

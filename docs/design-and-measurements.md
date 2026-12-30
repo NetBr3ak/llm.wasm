@@ -63,7 +63,7 @@ What a tool returns goes into the model's context as text. llama.cpp reads the w
 |---|---|
 | `index.html` | The page source, CSS and script inline: loads wllama, holds the chat, the images and the large number. No framework, no web font. |
 | `model-file.js` | The sizes of the parts of the model file, and the picture of the file made from them (see The first screen). |
-| `history.js` | Three small functions: how many old turns to drop so the prompt fits, how to join streamed `tool_calls` pieces, and `neutral`, which breaks special tokens in text (see Tools). |
+| `history.js` | Small functions: how many old turns to drop so the prompt fits, how to join streamed `tool_calls` pieces, `neutral`, which breaks special tokens in text (see Tools), `looping`, which finds an answer that repeats itself, and `listed` and `sections`, which find lists, tables and separators. |
 | `template.jinja` | The chat template from the model file, with one change for the prompt cache (below). |
 | `mcp.js` | MCP client over Streamable HTTP, MCP tools as OpenAI function tools, and the Tools panel. |
 | `build.mjs` | Minifies the CSS and bundles the script with esbuild, then writes `dist/index.html`, `dist/mcp.js` and Brotli 11 copies of both. |
