@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>llm.wasm: a language model in a browser tab</title>
-<meta name="description" content="Chat with the language model Qwen3.5-2B in a browser tab. It runs on your own device. The first chat downloads 1.21 GB.">
+<meta name="description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
 <link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:title" content="llm.wasm: a language model in a browser tab">
-<meta property="og:description" content="Chat with the language model Qwen3.5-2B in a browser tab. It runs on your own device. The first chat downloads 1.21 GB.">
+<meta property="og:description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
@@ -111,7 +111,8 @@ pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
 summary { width: fit-content; cursor: pointer; }
 .thought { margin-bottom: 1rem; color: var(--muted); }
-.copy { margin-top: 1rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.forgotten { padding: 1rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .caret { display: inline-block; width: .55em; height: 1em; margin-left: .2em; background: var(--accent); vertical-align: -.15em; }
 
 #composer { display: flex; flex-wrap: wrap; margin-top: .5rem; border: 2px solid var(--ink); }
@@ -137,20 +138,23 @@ label:has(:disabled) { color: var(--muted); }
 </style>
 <script type="module">
 import { oldestKept, collect, neutral, looping, listed, sections } from './history.js'
-import { WIDTH, PITCH, lines } from './model-file.js'
+import { WIDTH, PITCH, PARTS, SMALL_PARTS, lines } from './model-file.js'
 import CHAT_TEMPLATE from './template.jinja'
 
 const $ = id => document.getElementById(id)
-const [scroll, log, number, unit, sheet, facts, theme, input, send, status, think, clear, load, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest] =
-  ['scroll', 'log', 'number', 'unit', 'sheet', 'facts', 'theme', 'input', 'send', 'status', 'think', 'clear', 'load', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach', 'latest'].map($)
+const [scroll, log, number, unit, sheet, facts, theme, input, send, status, think, clear, load, swap, save, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest] =
+  ['scroll', 'log', 'number', 'unit', 'sheet', 'facts', 'theme', 'input', 'send', 'status', 'think', 'clear', 'load', 'swap', 'save', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach', 'latest'].map($)
 
-const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/index.min.js', 'sha384-DgE8TDWDy1VGuprS0V0CdHyVSutLeC9XVPwNVXBuD9my7erCgRdBXLJ/DL7dxaFG']
-const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.0.0/esm/wasm/wllama.wasm', 'sha384-gpCspoTTrMUTBk13S8xGvYKGsT0Ek7p7BoPVJsDuCzwU2fW8vWsUVgogpcpCWtv7']
-const COMPAT = ['https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.0.0/wasm/wllama.wasm', 'sha384-o4wKmVISsGF2RNOLTYWDwSnOxomkBzwDRgD8YtMJzMlwB8TCmgt3ic8EW2PTn0It']
-const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_0.gguf'
-const MODEL_BYTES = 1_214_873_856
+const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.min.js', 'sha384-gsf8j/S7uKa1xo9wZGzP8FEAXBhDMAGbufgRU6dpd00z+EiPr/HwoUeyEAi3dd1W']
+const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm', 'sha384-fTPrE/yOX/LDzbbPAhl2pgdbnUrPuFEgZEmRPZy4MxPKCJjQ+m+0LGQr5KqXUe1z']
+const COMPAT = ['https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.1.0/wasm/wllama.wasm', 'sha384-8QpGjv+t1/gqcx8M2pm2QIAgFgKrqqQsz0hGPy35Ej+xsA3XZ43ENPpHk0gaBxKP']
+const MODEL = 'https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/e87f176479d0855a907a41277aca2f8ee7a09523/Qwen3.5-4B-Q4_0.gguf'
+const MODEL_BYTES = 2_583_221_408
+const SMALL_MODEL = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/Qwen3.5-2B-Q4_0.gguf'
 const MMPROJ = 'https://huggingface.co/unsloth/Qwen3.5-2B-GGUF/resolve/f6d5376be1edb4d416d56da11e5397a961aca8ae/mmproj-F16.gguf'
-const MMPROJ_BYTES = 668_227_264
+const LARGE = { name: 'Qwen3.5-4B', url: MODEL, bytes: MODEL_BYTES, parts: PARTS }
+const SMALL = { name: 'Qwen3.5-2B', url: SMALL_MODEL, bytes: 1_214_873_856, parts: SMALL_PARTS }
+const READER = { url: MMPROJ, bytes: 668_227_264 }
 const CONTEXT = 16384, ANSWER = 1536, THINKING_ANSWER = 2560, LOOP_CHECK_MS = 200, ROUNDS = 5, TEMPLATE = 5, IMAGE_TOKENS = 512, IMAGE_EDGE = 1024
 const SYSTEM = "Reply in the user's language."
 const SAMPLING = { temperature: 0.6, top_p: 0.95, top_k: 20, min_p: 0, presence_penalty: 0 }
@@ -165,17 +169,19 @@ const FEATURES = {
 }
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}
-const OFFER = load.textContent, REMOVE = remove.textContent
+const REMOVE = remove.textContent, CLEAR = clear.textContent
 
-let wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
-let turns = [], selection = 0
+let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
+let turns = [], transcript = [], selection = 0
 
 const root = document.documentElement
 const system = matchMedia('(prefers-color-scheme: dark)')
-let chosen
+let chosen, choice
 try {
   chosen = localStorage['llm:theme']
+  choice = localStorage['llm:model']
 } catch {}
+const small = () => navigator.userAgentData?.mobile || /Mobi/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) < 8
 const dark = () => chosen ? chosen === 'dark' : system.matches
 
 function dress() {
@@ -188,7 +194,7 @@ const scene = name => { document.body.dataset.scene = name }
 let onDevice = 0
 function paint(bytes = onDevice) {
   onDevice = bytes
-  const { here, missing } = lines(24, bytes)
+  const { here, missing } = lines(24, bytes, model.parts)
   $('file').setAttribute('viewBox', `0 0 ${WIDTH} ${24 * PITCH}`)
   $('here').setAttribute('d', here)
   $('missing').setAttribute('d', missing)
@@ -199,11 +205,24 @@ function show(value, label) {
   unit.textContent = label && ` ${label}`
 }
 
+function offer() {
+  load.textContent = `Download ${label(model)}`
+  const next = model === LARGE ? SMALL : LARGE
+  swap.textContent = `Switch to ${left([next]) ? label(next) : next.name}`
+  $('name').textContent = `${model.name}, from Hugging Face`
+  $('size').textContent = size(model.bytes)
+  $('reader').textContent = size(READER.bytes + (model === LARGE ? SMALL.bytes : 0))
+  $('file').setAttribute('aria-label', `The ${model.name} model file as blocks, each the size of one of its parts. Filled blocks are downloaded.`)
+  paint(model.bytes - left([model]))
+}
+
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 const count = n => n === 1 ? '1 token' : `${n} tokens`
-const megabytes = bytes => `${Math.round(bytes / 1e6)} MB`
+const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2)}\u00a0GB`
+const label = ({ name, bytes }) => `${name}, ${size(bytes)}`
 const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
-const size = async text => (await wllama.tokenize(text)).length + TEMPLATE
+const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
+const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(({ name }) => name.endsWith(url.split('/').pop()))?.size ?? 0)), 0)
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
 const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
 const webkit = navigator.vendor === 'Apple Computer, Inc.' || /iPhone|iPad|iPod/.test(navigator.userAgent)
@@ -296,7 +315,7 @@ latest.addEventListener('click', () => {
   input.focus({ preventScroll: true })
 })
 
-function copyButton(body, text) {
+function copyButton(text, body) {
   const button = el('button', 'Copy reply', 'copy')
   button.setAttribute('aria-live', 'polite')
   let timer
@@ -315,7 +334,18 @@ function copyButton(body, text) {
     clearTimeout(timer)
     timer = setTimeout(() => { button.textContent = 'Copy reply' }, 2500)
   }
-  body.after(button)
+  return button
+}
+
+function againButton() {
+  log.querySelector('.again')?.remove()
+  const button = el('button', 'Try again', 'again')
+  button.onclick = () => {
+    if (busy) return
+    const { text, image } = takeBack()
+    post(text, image)
+  }
+  return button
 }
 
 function render() {
@@ -330,7 +360,11 @@ function render() {
     end.append(el('span', '', 'caret'))
     if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
-  } else if (text.trim()) copyButton(body, text)
+  } else if (text.trim()) {
+    const actions = el('div', '', 'actions')
+    actions.append(copyButton(text, body), againButton())
+    body.after(actions)
+  }
   answer.frame = 0
 }
 
@@ -350,7 +384,8 @@ function setBusy(on) {
   send.textContent = on && ready ? 'Stop' : 'Send'
   send.disabled = on && !ready
   think.disabled = on
-  clear.disabled = attach.disabled = on || !ready
+  attach.disabled = swap.disabled = on || !ready
+  clear.disabled = save.disabled = on || !ready || !turns.length
   input.focus()
 }
 
@@ -362,7 +397,7 @@ function stop() {
 async function tokens({ content, tool_calls }) {
   const parts = Array.isArray(content) ? content : [{ type: 'text', text: content }]
   const text = parts.map(part => part.text ?? '').join('') + (tool_calls ? JSON.stringify(tool_calls) : '')
-  return await size(text) + IMAGE_TOKENS * parts.filter(part => part.type === 'image').length
+  return await measure(text) + IMAGE_TOKENS * parts.filter(part => part.type === 'image').length
 }
 
 async function add(message) {
@@ -381,7 +416,8 @@ function setAttached(image) {
   attachment.hidden = !image
   if (!image) return
   preview.src = URL.createObjectURL(image)
-  vision.textContent = seeing() ? '' : `Images need a one-time download of ${megabytes(MMPROJ_BYTES)}. It starts when you send.`
+  const need = left([SMALL, READER])
+  vision.textContent = seeing() ? '' : `${SMALL.name} reads images. ${need ? `It needs a one-time download of ${size(need)}, which` : 'It'} starts when you send.`
 }
 
 async function attachImage(file) {
@@ -419,20 +455,24 @@ async function attachImage(file) {
   }
 }
 
+function takeBack() {
+  const turn = turns.pop(), range = new Range()
+  transcript.length = turn.at
+  range.setStartBefore(turn.question)
+  range.setEndAfter(log.lastChild)
+  for (const img of turn.question.querySelectorAll('img')) URL.revokeObjectURL(img.src)
+  range.deleteContents()
+  answer = undefined
+  return turn
+}
+
 function refuse(text) {
   cancelAnimationFrame(answer?.frame)
-  const turn = turns.pop()
+  const turn = takeBack()
   input.value = [turn.text, input.value].filter(Boolean).join('\n\n')
   setAttached(turn.image ?? attachedImage)
   progress.hidden = true
   show('', '')
-  const range = new Range()
-  const question = [...log.querySelectorAll('.question')].at(-1)
-  range.setStartBefore(question)
-  range.setEndAfter(log.lastChild)
-  for (const img of question.querySelectorAll('img')) URL.revokeObjectURL(img.src)
-  range.deleteContents()
-  answer = undefined
   setBusy(false)
   status.textContent = text
 }
@@ -489,14 +529,20 @@ async function useTools(calls) {
   status.textContent = 'Stopped.'
 }
 
+function forgetBefore({ question }) {
+  log.querySelector('.forgotten')?.remove()
+  question.before(el('p', 'The model no longer reads the messages above. The chat is longer than it can hold.', 'forgotten'))
+}
+
 async function ask() {
   try {
     const tools = mcp?.tools().length ? neutral(mcp.functions()) : undefined
     const limit = think.checked ? THINKING_ANSWER : ANSWER
-    const room = CONTEXT - limit - await size(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
+    const room = CONTEXT - limit - await measure(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0 && turns.at(-1).messages.length > 1) return full()
     if (kept < 0) return refuse(`Your message is too long: ${turns.at(-1).tokens} tokens (word pieces), the limit is ${room}. Shorten it and send it again.`)
+    if (kept) forgetBefore(turns[kept])
     turns.splice(0, kept)
     startAnswer()
     const { timings, finish } = await stream(await wllama.createChatCompletion({
@@ -515,6 +561,7 @@ async function ask() {
     render()
     const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
     if (calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
+    transcript.push(`## ${running.name}\n\n${answer.text.trim()}`)
     await add(message)
     if (message.tool_calls) return await useTools(calls)
     setBusy(false)
@@ -543,19 +590,23 @@ function failed(error) {
   fail('The model stopped working.', `You can still read and copy the answers above. A reload clears them and starts the model again. Reason: ${firstLine(error)}.`, 'Reload the page', reload)
 }
 
-async function see() {
+async function change(target, mmprojUrl) {
+  const previous = running, previousReader = seeing() ? MMPROJ : undefined
   progress.value = 0
   progress.hidden = false
-  status.textContent = 'Downloading the image reader'
-  await wllama.cacheManager.download(MMPROJ, { progressCallback: downloaded, signal: controller.signal })
+  status.textContent = `Downloading ${target.name}${mmprojUrl ? ' and its image reader' : ''}`
+  if (left(mmprojUrl ? [target, READER] : [target])) await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal })
   controller.signal.throwIfAborted()
-  status.textContent = 'Loading the model with the image reader. Stop works again after this.'
+  progress.removeAttribute('value')
+  status.textContent = `Loading ${target.name}${mmprojUrl ? ' with its image reader' : ''}. Stop works again after this.`
+  running = undefined
   await wllama.exit()
-  await loadModel(MMPROJ).catch(async error => {
-    await loadModel()
+  await loadModel(target, mmprojUrl).catch(async error => {
+    if (previous) await loadModel(previous, previousReader)
     throw new Error(firstLine(error))
   })
   controller.signal.throwIfAborted()
+  await survey()
   progress.hidden = true
   show('', '')
   status.textContent = 'Reading your message'
@@ -563,10 +614,11 @@ async function see() {
 
 async function begin(text, image) {
   try {
-    if (image && !seeing()) {
-      const free = await room(MMPROJ)
-      if (free < MMPROJ_BYTES) return refuse(`Not enough storage: images need ${megabytes(MMPROJ_BYTES)}, this page can use ${megabytes(free)}.`)
-      await see()
+    const eyes = turns.some(turn => turn.image), target = eyes ? SMALL : model
+    if (running !== target || eyes && !seeing()) {
+      const free = await room(), need = left(eyes ? [SMALL, READER] : [target])
+      if (need > free) return refuse(`Not enough storage: ${eyes ? 'images need' : `${target.name} needs`} ${size(need)} more, this page can use ${size(free)}.`)
+      await change(target, eyes ? MMPROJ : undefined)
     }
     await add(image ? { role: 'user', content: [{ type: 'image', data: await image.arrayBuffer() }, { type: 'text', text: neutral(text) }] } : { role: 'user', content: neutral(text) })
   } catch (error) {
@@ -581,6 +633,10 @@ function submit() {
   if (!text && !image) return
   input.value = ''
   setAttached()
+  post(text, image)
+}
+
+function post(text, image) {
   halted = false
   rounds = 0
   controller = new AbortController()
@@ -592,7 +648,8 @@ function submit() {
   stuck = true
   byHand = false
   follow()
-  turns.push({ text, image, messages: [], tokens: 0 })
+  turns.push({ text, image, question, at: transcript.length, messages: [], tokens: 0 })
+  transcript.push(`## You\n\n${[image && '(an image)', text].filter(Boolean).join('\n\n')}`)
   if (!ready) return
   status.textContent = 'Reading your message'
   begin(text, image)
@@ -602,91 +659,121 @@ function downloaded({ loaded, total }) {
   const downloading = loaded < total
   progress.value = loaded / (total || 1)
   if (!downloading) show('', '')
-  else total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${megabytes(total)}`)
+  else total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${size(total)}`)
   if (ready) return
   if (!downloading) load.disabled = true
   if (loaded - onDevice > 1e6 || loaded < onDevice || !downloading) paint(loaded)
-  status.textContent = downloading ? 'Downloading Qwen3.5-2B. Keep this tab open.' : 'Starting Qwen3.5-2B'
+  status.textContent = downloading ? `Downloading ${model.name}. Keep this tab open.` : `Starting ${model.name}`
 }
 
-async function room(url) {
-  await navigator.storage.persist?.().catch(() => false)
+async function survey() {
+  stored = await wllama.cacheManager.list()
+  remove.disabled = !stored.length
+}
+
+async function room() {
+  navigator.storage.persist?.().catch(() => false)
+  await survey()
   const { quota, usage } = await navigator.storage.estimate()
-  const stored = (await wllama.cacheManager.list()).find(({ name }) => name.endsWith(url.split('/').pop()))
-  return quota - usage + (stored?.size ?? 0)
+  return quota - usage
 }
 
-async function loadModel(mmprojUrl) {
+async function loadModel(target, mmprojUrl) {
   engine.default = engine.wasm ??= await verified(engineFile())
-  return await wllama.loadModelFromUrl({ url: MODEL, mmprojUrl }, {
-    n_ctx: CONTEXT, n_parallel: 1, ...(webkit && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded, signal: loading?.signal,
+  const cached = (await wllama.modelManager.getModels()).find(({ url }) => url === target.url)
+  await wllama.loadModelFromUrl({ url: target.url, mmprojUrl: mmprojUrl ?? cached?.mmprojUrl }, {
+    n_ctx: CONTEXT, n_parallel: 1, ...(!gpu && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded, signal: loading?.signal,
   })
+  running = target
 }
 
-async function start(mmprojUrl) {
+async function start() {
   scene('loading')
-  remove.disabled = true
+  remove.disabled = swap.disabled = true
   progress.removeAttribute('value')
   alert.hidden = true
   progress.hidden = false
-  status.textContent = 'Starting Qwen3.5-2B'
+  status.textContent = `Starting ${model.name}`
   try {
-    await loadModel(mmprojUrl)
+    await loadModel(model)
   } catch (error) {
     scene('first')
-    load.textContent = OFFER
-    remove.disabled = false
+    const whole = onDevice === model.bytes
+    await survey()
+    offer()
+    swap.disabled = false
     if (busy) refuse('')
     if (loading?.signal.aborted) return stopped()
+    if (model === LARGE && whole) return fail(`${model.name} did not start.`, `This device may not have enough free memory for it. ${SMALL.name} needs about half as much. Reason: ${firstLine(error)}.`, `Use ${label(SMALL)}`, () => { choose(SMALL); download() })
     return fail('The model did not load.', `The page still works and nothing you wrote is lost. Reason: ${firstLine(error)}.`, 'Try again', () => download())
   }
   ready = true
-  paint(MODEL_BYTES)
+  await survey()
+  offer()
   progress.hidden = true
   show('', '')
   scene('ready')
-  remove.disabled = attach.disabled = false
+  swap.disabled = attach.disabled = false
   if (document.activeElement === document.body) input.focus()
   const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
-  status.textContent = gpu ? 'Qwen3.5-2B is ready on this device.' : `Qwen3.5-2B is ready on the processor (${threads}).`
+  status.textContent = gpu ? `${model.name} is ready on this device.` : `${model.name} is ready on the processor (${threads}).`
   if (!busy) return
   setBusy(true)
   status.textContent = 'Reading your message'
   begin(turns[0].text, turns[0].image)
 }
 
-async function describe() {
-  const stored = (await wllama.cacheManager.list()).length > 0
-  remove.disabled = !stored
-  return stored ? 'Part of Qwen3.5-2B is stored on this device.' : ''
-}
+const describe = () => stored.length ? 'Part of the download is stored on this device.' : ''
 
-async function stopped() {
+function stopped() {
   progress.hidden = true
   show('', '')
-  status.textContent = `Download stopped. ${await describe()}`
+  status.textContent = `Download stopped. ${describe()}`
   load.disabled = false
+}
+
+function choose(next) {
+  model = next
+  offer()
+  try {
+    localStorage['llm:model'] = next.name
+  } catch {}
 }
 
 async function download() {
   load.disabled = true
   try {
-    const free = await room(MODEL)
-    if (free < MODEL_BYTES) return fail('Not enough storage.', `The model needs ${megabytes(MODEL_BYTES)} but this page can use ${megabytes(free)}. Free some space, then check again.`, 'Check again', download)
+    const free = await room(), need = left([model])
+    if (need > free) {
+      const small = model === LARGE && left([SMALL]) <= free
+      return fail('Not enough storage.', `${model.name} needs ${size(need)} but this page can use ${size(free)}. ${small ? `${SMALL.name} fits.` : 'Free some space, then check again.'}`, small ? `Use ${label(SMALL)}` : 'Check again', () => { if (small) choose(SMALL); download() })
+    }
   } catch (error) {
     return fail('The page could not check the free storage.', `Nothing was downloaded. Reason: ${firstLine(error)}.`, 'Check again', download)
   }
   alert.hidden = true
   loading = new AbortController()
   load.textContent = 'Cancel'
-  load.disabled = onDevice === MODEL_BYTES
+  load.disabled = onDevice === model.bytes
   start()
   if (input.value.trim()) submit()
   else send.focus()
 }
 
+async function askForThreads() {
+  try {
+    if (crossOriginIsolated || sessionStorage['llm:threads']) return false
+    await navigator.serviceWorker.register('isolate.js')
+    await navigator.serviceWorker.ready
+    sessionStorage['llm:threads'] = 'asked'
+    return true
+  } catch {
+    return false
+  }
+}
+
 async function boot() {
-  let module, cached, state
+  let module, cached
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}. A current Chrome, Edge or Firefox has it.`, ...elsewhere)
   try {
@@ -698,20 +785,22 @@ async function boot() {
   try {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
-    cached = (await wllama.modelManager.getModels()).find(model => model.url === MODEL)
-    state = await describe()
+    cached = (await wllama.modelManager.getModels()).map(({ url }) => url)
+    await survey()
   } catch (error) {
     return fail('This window has no storage.', `The model needs a place on this device. Open the page in a window that is not private. Reason: ${firstLine(error)}.`, ...elsewhere)
   }
   gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
+  if (!gpu && await askForThreads()) return reload()
   if (!gpu) $('slow').textContent = ' This browser runs the model on the processor, so answers will come slowly.'
-  if (engineFile() === COMPAT) $('engine').textContent = '3.6 MB'
-  if (cached) {
-    paint(MODEL_BYTES)
-    return start(cached.mmprojUrl)
-  }
-  status.textContent = state
-  load.disabled = false
+  if (engineFile() === COMPAT) $('engine').textContent = '3.4 MB'
+  const strong = gpu || crossOriginIsolated
+  swap.hidden = !strong
+  if (!strong || choice === SMALL.name || !choice && (small() || !cached.includes(LARGE.url) && cached.includes(SMALL.url))) model = SMALL
+  offer()
+  if (cached.includes(model.url)) return start()
+  status.textContent = describe()
+  load.disabled = swap.disabled = false
 }
 
 $('composer').addEventListener('submit', e => {
@@ -722,7 +811,7 @@ $('composer').addEventListener('submit', e => {
   loading.abort()
 })
 load.addEventListener('click', e => { if (e.detail > 1) e.preventDefault() })
-for (const button of [load, remove]) button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault() })
+for (const button of [load, remove, clear]) button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault() })
 input.addEventListener('keydown', e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
   e.preventDefault()
@@ -766,9 +855,14 @@ $('ideas').addEventListener('click', ({ target }) => {
   input.setRangeText(input.value ? '\n\n' + prompt : prompt, input.value.length, input.value.length, 'end')
   input.focus()
 })
+swap.addEventListener('click', () => {
+  sheet.hidePopover()
+  choose(model === LARGE ? SMALL : LARGE)
+  if (ready) status.textContent = `Your next message goes to ${model.name}.${left([model]) ? ` It downloads ${size(left([model]))} first.` : ''}`
+})
 async function forget() {
   sheet.hidePopover()
-  remove.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
+  remove.disabled = swap.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
   try {
     await wllama.exit()
     await wllama.cacheManager.clear()
@@ -781,11 +875,25 @@ remove.addEventListener('click', ({ detail }) => {
   if (detail > 1) return
   if (sure) return forget()
   sure = true
-  remove.textContent = ready ? 'Remove 1.21\u00a0GB and this chat?' : 'Remove the stored files?'
+  remove.textContent = ready ? `Remove ${size(stored.reduce((sum, file) => sum + file.size, 0))} and this chat?` : 'Remove the stored files?'
 })
-clear.addEventListener('click', () => {
+save.addEventListener('click', () => {
+  sheet.hidePopover()
+  const link = el('a')
+  link.href = URL.createObjectURL(new Blob([`${transcript.join('\n\n')}\n`], { type: 'text/markdown' }))
+  link.download = `chat-${new Date().toISOString().slice(0, 10)}.md`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
+})
+clear.addEventListener('click', ({ detail }) => {
+  if (detail > 1) return
+  if (clear.textContent === CLEAR) {
+    clear.textContent = 'Clear this chat?'
+    return
+  }
   sheet.hidePopover()
   turns = []
+  transcript = []
   input.value = ''
   setAttached()
   for (const img of log.querySelectorAll('img')) URL.revokeObjectURL(img.src)
@@ -793,7 +901,7 @@ clear.addEventListener('click', () => {
   scroll.scrollTop = 0
   stuck = true
   show('', '')
-  clear.disabled = facts.hidden = true
+  clear.disabled = save.disabled = facts.hidden = true
   answer = undefined
   status.textContent = ''
   input.focus()
@@ -804,6 +912,7 @@ sheet.addEventListener('beforetoggle', ({ newState }) => {
   main.inert = false
   sure = false
   remove.textContent = REMOVE
+  clear.textContent = CLEAR
 })
 sheet.addEventListener('toggle', ({ newState }) => {
   main.inert = newState === 'open'
@@ -851,18 +960,18 @@ boot()
         <details>
           <summary>What is downloaded</summary>
           <table>
-            <tr><th scope="row">Model<small>Qwen3.5-2B, from Hugging Face</small></th><td>1.21 GB</td></tr>
-            <tr><th scope="row">Engine<small>wllama 4.0.0, from jsDelivr</small></th><td id="engine">2.4 MB</td></tr>
-            <tr><th scope="row">Image reader<small>Only when you send the first image</small></th><td>668 MB</td></tr>
+            <tr><th scope="row">Model<small id="name">Qwen3.5-4B, from Hugging Face</small></th><td id="size">2.58 GB</td></tr>
+            <tr><th scope="row">Engine<small>wllama 4.1.0, from jsDelivr</small></th><td id="engine">2.3 MB</td></tr>
+            <tr><th scope="row">Image reader<small>Qwen3.5-2B, only when you send the first image</small></th><td id="reader">1.88 GB</td></tr>
           </table>
-          <p>The files stay in this browser until you remove them or the browser does. The chat ends when you close the tab.</p>
+          <p>The files stay in this browser until you remove them or the browser does. The chat ends when you close the tab, unless you save it as a file.</p>
         </details>
         <a href="https://github.com/NetBr3ak/llm.wasm">Source code</a>
       </div>
     </div>
     <div id="log" role="log" aria-label="Conversation"></div>
     <figure>
-      <svg id="file" role="img" aria-label="The Qwen3.5-2B model file as blocks, each the size of one of its parts. Filled blocks are downloaded."><path id="missing"/><path id="here"/></svg>
+      <svg id="file" role="img" aria-label="The Qwen3.5-4B model file as blocks, each the size of one of its parts. Filled blocks are downloaded."><path id="missing"/><path id="here"/></svg>
     </figure>
   </div>
   <section id="slab" aria-label="Chat">
@@ -876,7 +985,7 @@ boot()
       <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
       <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question"></textarea>
       <button type="button" id="options" popovertarget="sheet">Options</button>
-      <button id="load" disabled>Download Qwen3.5-2B, 1.21&nbsp;GB</button>
+      <button id="load" disabled>Download Qwen3.5-4B, 2.58&nbsp;GB</button>
       <button type="submit" id="send">Send</button>
     </form>
     <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
@@ -887,7 +996,9 @@ boot()
   <label>Think first <input type="checkbox" id="think"></label>
   <button id="attach" disabled>Add an image</button>
   <button id="tools">Tools</button>
-  <button id="clear" disabled>New chat</button>
+  <button id="save" disabled>Save this chat as a file</button>
+  <button id="clear" aria-live="polite" disabled>New chat</button>
+  <button id="swap" disabled>Switch to Qwen3.5-2B, 1.21&nbsp;GB</button>
   <button id="remove" aria-live="polite" disabled>Remove the downloaded model</button>
   <button popovertarget="sheet" popovertargetaction="hide">Close</button>
 </div>

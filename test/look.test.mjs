@@ -32,7 +32,7 @@ test('the first screen says what a person can do before it names a size', () => 
 
 test('the button names the real size of the model', () => {
   const bytes = Number(readFileSync(new URL('../index.html', import.meta.url), 'utf8').match(/MODEL_BYTES = ([\d_]+)/)[1].replaceAll('_', ''))
-  assert.match(body, new RegExp(`<button id="load" disabled>Download Qwen3.5-2B, ${(bytes / 1e9).toFixed(2)}&nbsp;GB</button>`))
+  assert.match(body, new RegExp(`<button id="load" disabled>Download Qwen3.5-4B, ${(bytes / 1e9).toFixed(2)}&nbsp;GB</button>`))
 })
 
 test('text keeps 4.5:1 and controls keep 3:1 in both themes', () => {
