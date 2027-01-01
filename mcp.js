@@ -1,3 +1,4 @@
+const L = (en,pl) => globalThis.document?.documentElement.lang === 'pl' ? pl : en
 const VERSION = '2025-11-25'
 export const servers = []
 export const tools = () => servers.flatMap(server => server.tools)
@@ -40,7 +41,7 @@ async function fromEvents(body, id) {
       if (message?.id === id && !message.method) return message
     }
   }
-  throw new Error('the server closed the stream without an answer')
+  throw new Error(L('the server closed the stream without an answer','serwer zakończył połączenie bez odpowiedzi'))
 }
 
 async function initialize(server, signal) {
@@ -68,9 +69,9 @@ export async function connect(url, signal) {
     const page = await rpc(server, 'tools/list', cursor === undefined ? {} : { cursor }, signal)
     server.tools.push(...page.tools)
     const size = JSON.stringify(functions(server.tools)).length
-    if (size > TOOLS_CHARS) throw new Error(`its tool list is longer than the limit of ${TOOLS_CHARS} characters`)
+    if (size > TOOLS_CHARS) throw new Error(L('Tool list too long. Limit: ','Za długa lista narzędzi. Limit: ')+TOOLS_CHARS)
     if (!(cursor = page.nextCursor)) return server
-    if (pages === PAGES) throw new Error(`it lists more than ${PAGES} pages of tools`)
+    if (pages === PAGES) throw new Error(L('Too many pages of tools. Limit: ','Za dużo stron narzędzi. Limit: ')+PAGES)
   }
 }
 
@@ -78,10 +79,10 @@ export const functions = (list = tools()) => list.map(tool => ({ type: 'function
 
 async function run({ function: { name, arguments: json } }, signal) {
   const server = servers.find(s => s.tools.some(t => t.name === name))
-  if (!server) return `There is no tool named ${name}.`
+  if (!server) return L('There is no tool named ','Brak narzędzia o nazwie ')+name+'.'
   const result = await request(server, 'tools/call', { name, arguments: JSON.parse(json || '{}') }, signal)
   const text = result.content?.map(c => c.type === 'text' ? c.text : `[${c.type}]`).join('\n') ?? JSON.stringify(result.structuredContent)
-  return `${result.isError ? 'Error: ' : ''}${text.slice(0, RESULT_CHARS)}`
+  return (result.isError ? L('Error: ','Błąd: ') : '')+text.slice(0, RESULT_CHARS)
 }
 
 const STYLE = `
@@ -92,19 +93,20 @@ const STYLE = `
 #mcp input { flex: 1 1 0; min-width: 0; padding: .5rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; }
 #mcp input:focus-visible { outline: 0; border-color: var(--accent); }
 #mcp div button { background: var(--accent); color: var(--on); }
+#mcp output { margin-bottom: 1rem; }
 #mcp p { margin: 1rem 0; color: var(--muted); }
 #servers { margin-bottom: 1rem; padding: 0; list-style: none; }
 #servers li { padding: 1rem 0; border-top: 1px solid var(--line); }
 #mcp .close { width: 100%; margin-top: auto; }
-.answer:has(> details[hidden]):has(> div:empty):not(:has(.again)) { display: none; }
+.answer:has(> details[hidden] + div:empty):not(:has(.actions)) { display: none; }
 .tool { margin-top: 1rem; color: var(--muted); }
 .tool pre { margin-top: .5rem; max-height: 12rem; }`
 
 export async function use(calls, signal) {
-  const results = await Promise.all(calls.map(call => run(call, signal).catch(error => `Error: ${error.message}`)))
+  const results = await Promise.all(calls.map(call => run(call, signal).catch(error => L('Error: ','Błąd: ')+error.message)))
   const note = document.createElement('details'), summary = document.createElement('summary')
   note.className = 'tool'
-  summary.textContent = `Used ${calls.map(({ function: { name, arguments: json } }) => `${name} ${json.length > ARGUMENT_CHARS ? `${json.slice(0, ARGUMENT_CHARS)}…` : json}`).join(', ')}`
+  summary.textContent = L('Used ','Użyto ')+`${calls.map(({ function: { name, arguments: json } }) => `${name} ${json.length > ARGUMENT_CHARS ? `${json.slice(0, ARGUMENT_CHARS)}…` : json}`).join(', ')}`
   note.append(summary, ...results.map(result => Object.assign(document.createElement('pre'), { textContent: result, tabIndex: 0 })))
   return { results, note }
 }
@@ -114,27 +116,32 @@ export function panel(button) {
   form.id = 'mcp'
   form.className = 'sheet'
   form.popover = 'auto'
-  form.ariaLabel = 'MCP tools'
   document.head.append(Object.assign(document.createElement('style'), { textContent: STYLE }))
-  form.innerHTML = '<label for="mcp-url">MCP server address (Streamable HTTP)</label><div><input id="mcp-url" autofocus type="url" required placeholder="https://"><button>Connect</button></div><p aria-live="polite">The server can receive parts of your chat. It must allow this page (CORS) and work without a login.</p><ul id="servers"></ul><button type="button" class="close">Close tools</button>'
-  const field = form.querySelector('input'), note = form.querySelector('p'), list = form.querySelector('ul')
+  form.innerHTML = '<label for="mcp-url"></label><div><input id="mcp-url" autofocus type="url" required placeholder="https://"><button></button></div><p></p><output aria-live="polite"></output><ul id="servers"></ul><button type="button" class="close"></button>'
+  const field = form.querySelector('input'), note = form.querySelector('output'), list = form.querySelector('ul')
   const submit = form.querySelector('div button')
-  const hint = note.textContent
   let connecting
   form.querySelector('.close').onclick = () => form.hidePopover()
   form.ontoggle = e => { if (e.newState === 'closed') button.focus() }
   form.onbeforetoggle = e => {
-    if (e.newState !== 'closed' || !connecting) return
-    connecting.abort()
+    if (e.newState === 'open') {
+      form.ariaLabel = L('MCP tools','Narzędzia MCP')
+      form.querySelector('label').textContent = L('MCP server address','Adres serwera MCP')+' (Streamable HTTP)'
+      form.querySelector('p').textContent = L('Only connect trusted servers. They can receive parts of your chat. CORS must allow this page. No login.','Łącz się tylko z zaufanymi serwerami. Mogą otrzymać część rozmowy. Wymagany dostęp przez CORS bez logowania.')
+      form.querySelector('.close').textContent = L('Close tools','Zamknij narzędzia')
+      submit.textContent = L('Connect','Połącz')
+      return show()
+    }
+    connecting?.abort()
     connecting = undefined
     submit.disabled = false
-    note.textContent = hint
+    note.textContent = ''
   }
   const show = () => list.replaceChildren(...servers.map(server => {
     const item = document.createElement('li'), remove = document.createElement('button')
     item.textContent = `${server.name}: ${server.tools.map(t => t.name).join(', ')} `
     remove.type = 'button'
-    remove.textContent = 'Remove'
+    remove.textContent = L('Remove','Odłącz')
     remove.onclick = () => { servers.splice(servers.indexOf(server), 1); show() }
     item.append(remove)
     return item
@@ -142,7 +149,7 @@ export function panel(button) {
   form.onsubmit = async e => {
     e.preventDefault()
     if (connecting) return
-    note.textContent = 'Connecting'
+    note.textContent = L('Connecting','Łączenie…')
     submit.disabled = true
     const request = new AbortController()
     connecting = request
@@ -150,14 +157,14 @@ export function panel(button) {
       const server = await connect(field.value.trim(), request.signal)
       if (request.signal.aborted) return
       const size = JSON.stringify(functions([...servers, server].flatMap(s => s.tools))).length
-      if (size > TOOLS_CHARS) throw new Error(`with this server, the tool lists have ${size} characters and the limit is ${TOOLS_CHARS}. Remove a connected server and try again`)
+      if (size > TOOLS_CHARS) throw new Error(L('Remove a server to stay under the character limit of ','Odłącz serwer. Limit znaków: ')+TOOLS_CHARS)
       servers.push(server)
       field.value = ''
-      note.textContent = `Connected to ${server.name}: ${server.tools.length === 1 ? '1 tool' : `${server.tools.length} tools`}.`
+      note.textContent = L('Connected to ','Połączono z ')+server.name+L('. Tools: ','. Narzędzia: ')+server.tools.length
       show()
     } catch (error) {
       if (request.signal.aborted) return
-      note.textContent = `Not connected: ${error instanceof TypeError ? 'no answer, or CORS blocks this page' : error.message}.`
+      note.textContent = L('Not connected: ','Brak połączenia: ')+(error instanceof TypeError ? L('no answer or CORS blocked.','serwer nie odpowiada lub blokuje CORS.') : error.message)
     } finally {
       if (connecting === request) {
         connecting = undefined

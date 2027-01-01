@@ -47,8 +47,14 @@ test('text keeps 4.5:1 and controls keep 3:1 in both themes', () => {
   }
 })
 
-test('nothing on the page moves on its own, so it needs no motion switch', () => {
+test('every motion asks the system first', () => {
   assert.doesNotMatch(html, /<canvas|@keyframes|startViewTransition|animation:|transition:/)
+  const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8').split('\n')
+  assert.ok(source.some(line => line.includes("reduced = matchMedia('(prefers-reduced-motion)')")))
+  const moves = source.filter(line => line.includes('.animate('))
+  assert.equal(moves.length, 1)
+  assert.match(moves[0], /!reduced\.matches/)
+  for (const line of source.filter(line => /\bscale:/.test(line))) assert.match(line, /prefers-reduced-motion:no-preference/)
 })
 
 test('the stored choices carry the name of the page, because the whole host shares one storage', () => {

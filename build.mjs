@@ -6,7 +6,8 @@ const page = readFileSync('index.html', 'utf8')
 const css = (await transform(page.match(/<style>([\s\S]*?)<\/style>/)[1], { loader: 'css', minify: true })).code.trim()
 const [js] = (await build({
   stdin: { contents: page.match(/<script type="module">([\s\S]*?)<\/script>/)[1], resolveDir: '.', loader: 'js' },
-  bundle: true, format: 'esm', minify: true, write: false, external: ['./mcp.js'], loader: { '.jinja': 'text' },
+  bundle: true, format: 'esm', minify: true, charset: 'utf8', write: false, external: ['./mcp.js'],
+  mangleProps: /^(nodes?|versions|tail|calls|reasoning|thought|writing|folded|looped|speed|frame|mark|parts|reader|base|question|box|table|rule|depth|image|author|bytes|model|request|tokens|turn|number)$/,
 })).outputFiles
 const mcp = (await transform(readFileSync('mcp.js', 'utf8'), { loader: 'js', format: 'esm', minify: true })).code
 const html = page.replace(/>\s+</g, '><')
@@ -23,4 +24,4 @@ writeFileSync('dist/isolate.js', (await transform(readFileSync('isolate.js', 'ut
 copyFileSync('og.png', 'dist/og.png')
 copyFileSync('LICENSE', 'dist/LICENSE')
 const kb = bytes => `${(bytes / 1024).toFixed(1)} KB`
-console.log(`dist/index.html ${kb(html.length)}, ${kb(gzipSync(html, { level: 9 }).length)} with gzip, ${kb(brotli(html).length)} with Brotli 11`)
+console.log(`dist/index.html ${kb(Buffer.byteLength(html))}, ${gzipSync(html, { level: 9 }).length} bytes with gzip, ${kb(brotli(html).length)} with Brotli 11`)

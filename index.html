@@ -12,98 +12,86 @@
 <meta property="og:description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="copyright" content="Copyright 2026 Szymon Jędryczko, Apache License 2.0, see LICENSE. Contains the chat template of Qwen3.5 (Alibaba Cloud, Apache License 2.0), changed so that every answer keeps its thinking block.">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23086365' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23fff' d='M6 7h20v4H6zM6 14h6v4H6zM14 14h12v4H14zM6 21h11v4H6zM19 21h7v4h-7z'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
+<script>try{document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
 :root {
-  --slab: light-dark(#ffffff, #0d0f10);
-  --sunken: light-dark(#eceeee, #1c1f21);
-  --ink: light-dark(#121516, #f1f3f3);
-  --muted: light-dark(#51595b, #a4adaf);
-  --line: light-dark(#d3d8d8, #33393b);
-  --file: light-dark(#7d898b, #7f8a8d);
-  --accent: light-dark(#086365, #66cfc5);
-  --on: light-dark(#ffffff, #03110f);
-  --pad: clamp(1.25rem, 4vw, 4rem);
-  --column: 44rem;
+  --slab: light-dark(#f4fbe7, #093724);
+  --ground: light-dark(oklch(.98 .028 122),oklch(.298 .062 159));
+  --sunken: light-dark(#e2efcf, #154831);
+  --ink: light-dark(#092e1e, #f3ffe9);
+  --muted: light-dark(#385942, #b2d3bb);
+  --line: light-dark(#738a74, #709b80);
+  --accent: light-dark(#175139, #cff367);
+  --on: light-dark(#ffffff, #042d1b);
+  --lime: #cff367;
+  --forest: #042d1b;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  --pad: max(5vw, (100vw - 72rem)/2);
   color-scheme: light dark;
 }
-@media (max-width: 22rem) { :root { --pad: 1rem; } }
-* { box-sizing: border-box; margin: 0; }
-[hidden] { display: none !important; }
-body { background: var(--slab); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+body { position:relative; display:flex; flex-direction:column; height:100dvh; color:var(--ink); background:var(--ground); font: 1rem/1.5 system-ui; overflow-wrap:anywhere }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+header, footer, #state, #ideas { display:flex; flex-wrap:wrap; align-items:center; gap:1.25rem }
+header, footer { padding: .6rem var(--pad); font: .9rem var(--mono) }
+h1 { margin-right:auto; font-size:1.55rem; letter-spacing:-.06em }
+h1 svg { width:1.15em; vertical-align:middle; margin-right:.4em; color:var(--accent) }
+button { min-height:2.75rem; padding:.45rem 1rem; border:0; border-radius:0; background:var(--sunken); color:inherit; font:600 .94rem/1.35 var(--mono); cursor:pointer }
+@media(prefers-reduced-motion:no-preference) { button:enabled:active { scale:.97 } }
+button:disabled, small, #state { color:var(--muted); cursor:default }
+header button, #ideas button, #models button { background:none; padding:0 }
+footer { background:var(--lime); color:var(--forest); padding-bottom:max(.6rem,env(safe-area-inset-bottom)) }
+a { color:inherit; line-height:max(24px,1.8em); text-underline-offset:.2em }
+footer a:focus-visible { outline-color:currentColor }
+#figure { margin-right:auto }
+main { min-height:0; flex:1; display:flex; flex-direction:column }
+#scroll { overflow:auto; flex:1; display:flex; flex-direction:column; padding:0 var(--pad) }
+#scroll:focus-visible { outline-offset:-3px }
+#hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:1.5rem }
+#intro { width:42% }
+h2 { font: bold clamp(4rem, 1rem + 7vw, 8rem)/.95 var(--mono); letter-spacing:-.09em; margin-left:-.055em }
+#intro p { max-width:22em; margin-top:1.5em; font-size:clamp(1rem,.8rem + .55vw,1.3rem); text-wrap:pretty }
+#intro p+p { font-size:1rem; color:var(--muted); margin-top:.75em }
+#models { flex:1; display:flex; gap:5%; align-self:stretch; transform-origin:top }
+#models button { width:47.5%; font-size:clamp(.95rem,.55rem + .8vw,1.35rem) }
+#models svg { display:block; width:100%; max-height:clamp(10rem,100vh - 24rem,48vh); margin-bottom:1.3rem; fill:light-dark(#98d2ad,#6bd7a3); stroke:var(--ground); stroke-width:1 }
+#models text { font:bold 52px var(--mono); fill:var(--forest); letter-spacing:-.07em; stroke:none }
+#models [aria-pressed=false] svg { fill:light-dark(#b6cab8,#599c77) }
 
-header { display: flex; justify-content: space-between; align-items: center; height: 3.5rem; padding: 0 var(--pad); }
-h1 { font-size: inherit; }
-#theme { padding-inline: 0; background: none; }
-
-main { display: grid; grid-template: minmax(8rem, 1fr) auto / minmax(0, 1fr); height: calc(100svh - 3.5rem); }
-#scroll { padding: 1rem var(--pad); overflow-y: auto; }
-#scroll:focus-visible { outline-offset: -2px; }
-#intro, #log, #slab > :not(#composer, #progress, #latest) { max-width: var(--column); }
-#intro:has(~ #log:not(:empty)) { display: none; }
-h2 { margin-left: -.015em; font-size: clamp(2.25rem, 5.2vw, 4.75rem); line-height: 1.04; letter-spacing: -.03em; font-weight: 600; text-wrap: balance; }
-#intro p { max-width: 36em; margin-top: 1rem; text-wrap: pretty; }
-#ideas { display: flex; flex-direction: column; align-items: flex-start; margin: 1rem 0; }
-#ideas button { padding: .5rem 0; background: none; color: var(--accent); text-align: left; text-decoration: underline 1px; text-underline-offset: .25em; }
-#more { display: flex; flex-wrap: wrap; column-gap: 2rem; }
-#more a { color: inherit; }
-details[open] { width: 100%; }
-:is(#more a, #more summary, .thought summary, .tool summary) { line-height: 2.75rem; }
-table { width: 100%; margin: .25rem 0 1rem; border-collapse: collapse; }
-td, th { padding: .6rem 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
-td { padding-left: 1rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-small { display: block; font-size: 1rem; color: var(--muted); }
-
-figure { margin-top: .5rem; }
-#file { display: block; width: 100%; }
-#missing { fill: var(--line); }
-#here { fill: var(--file); }
-@media (max-width: 63.99rem) { figure { display: none; } }
-@media (min-width: 64rem) {
-  body { font-size: 1.125rem; }
-  small { font-size: inherit; }
-  #scroll { display: grid; grid-template: auto 1fr / minmax(0, var(--column)) minmax(0, 1fr); column-gap: clamp(3rem, 7vw, 8rem); }
-  #intro, #log { grid-column: 1; }
-  figure { position: sticky; top: 0; grid-area: 1 / 2 / 3 / 3; width: 100%; max-width: min(25vw, (100svh - 19rem) * .83); margin: .5rem 0 0 auto; align-self: start; }
-  body .sheet { inset: auto var(--pad) 0 auto; width: 32rem; }
-}
-
-#slab { position: relative; padding: 1rem var(--pad) max(1.25rem, env(safe-area-inset-bottom)); }
-#state { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 1rem; min-height: 2.25rem; }
-#figure { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-#number { margin-right: .15rem; color: var(--ink); font-size: 1.75rem; line-height: 2.25rem; font-weight: 600; letter-spacing: -.02em; }
-#figure:has(b:empty) { display: none; }
-#status { min-width: 0; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-progress { position: absolute; inset: 0 0 auto; width: 100%; height: 4px; border: 0; appearance: none; background: var(--line); }
-progress::-webkit-progress-bar { background: none; }
-progress::-webkit-progress-value { background: var(--accent); }
-progress::-moz-progress-bar { background: var(--accent); }
-#alert strong { font-size: 1.5rem; line-height: 1.25; }
-#state:has(b:empty):has(#status:empty) { min-height: 0; }
-#alert { padding-bottom: .5rem; }
-#alert p { margin: .5rem 0 1rem; overflow-wrap: anywhere; }
-
-button { min-height: 2.75rem; padding: .5rem 1.25rem; border: 0; border-radius: 0; background: var(--sunken); color: inherit; font: inherit; line-height: 1.25; font-weight: 600; cursor: pointer; }
-button:disabled { color: var(--muted); cursor: default; }
-@media (hover: hover) { button:hover:enabled { text-decoration: underline 2px; text-underline-offset: .25em; } }
-:is([data-scene=first] #load, #send, #latest, #alert button):enabled { background: var(--accent); color: var(--on); }
-[data-scene=first] #send, body:not([data-scene=first]) #load:disabled, [data-scene=loading] #load:enabled ~ #send:disabled, #alert:not([hidden]) ~ #composer :is(#load, #send) { display: none; }
-[data-scene=loading] #load { border-left: 2px solid var(--slab); }
-#latest { position: absolute; bottom: calc(100% + 1rem); right: var(--pad); }
-
-.question { padding: 1.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
+small { display:block; font-size:.9rem; margin-top:.3rem; font-weight:400 }
+#log { width:min(100%,46rem); margin:0 auto 2rem; padding-top:.5rem; font-size:1.1rem }
+#log:empty, body:not([data-scene=ready]) #latest, body:has(#log:empty) #latest, body:has(#log:not(:empty)) :is(#ideas,#intro,#lang) { display:none }
+#state, #ideas { row-gap:0 }
+#ideas button { color:var(--accent); font-size:.87rem; text-decoration:underline; text-underline-offset:.25em }
+#state { font:.9rem/1.5 var(--mono) }
+#status:empty { display:none }
+#state details { position:relative }
+#state table { background:var(--slab); width:min(22rem,90vw); position:absolute; bottom:100%; border:1px solid; z-index:1 }
+summary { line-height:2.25rem }
+td, th { text-align:left; font-weight:400; padding:.55rem }
+td { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
+#slab { position:relative; padding:0 var(--pad) 1.5rem }
+#alert { padding-block:.5rem; max-height:24vh; overflow:auto }
+#alert p { margin-bottom:.4em }
+#alert button { min-height:2rem }
+progress { width:100%; accent-color:var(--accent); height:5px; display:block }
+:is([data-scene=first] #load, #send, #latest, #alert button):enabled { background:var(--lime); color:var(--forest); border:1px solid var(--forest) }
+[data-scene=first] #send, body:not([data-scene=first]) #load:disabled, [data-scene=loading] #load:enabled ~ #send:disabled, #alert:not([hidden]) ~ #composer :is(#load,#send) { display:none }
+#latest { position:absolute; bottom:100%; right:var(--pad) }
+@media (hover:hover) and (pointer:fine) { button:hover:enabled:not(header button), a:hover, summary:hover { text-decoration:underline 2px; text-underline-offset:.2em } }
+.question { padding: 1.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: pre-wrap }
 .question:first-child { padding-top: 0; }
 .question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
-.prose, .thought > div { white-space: pre-wrap; overflow-wrap: anywhere; }
-.answer > div > * + * { margin-top: 1rem; }
+.prose, .thought > div { white-space: pre-wrap }
+.answer > div:not(.actions,.versions) > * + * { margin-top: 1rem; }
 .prose > :is(ol, ul) { margin-block: .75rem; }
 .prose :is(ol, ul) { padding-left: 1.75em; }
 .prose .open { list-style-type: "☐  "; }
 .prose .done { list-style-type: "☑  "; }
-pre, code { font: 1rem/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--sunken); }
+pre, code { font: 1rem/1.5 var(--mono); background: var(--sunken); }
 hr { border: 0; border-top: 1px solid var(--line); }
 .wide { overflow-x: auto; }
 .wide :is(th, td) { padding: .5rem 1rem .5rem 0; text-align: left; white-space: normal; }
@@ -116,10 +104,7 @@ summary { width: fit-content; cursor: pointer; }
 .forgotten { padding: 1rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .caret { display: inline-block; width: .55em; height: 1em; margin-left: .2em; background: var(--accent); vertical-align: -.15em; }
 
-#composer { display: flex; flex-wrap: wrap; margin-top: .5rem; border: 2px solid var(--ink); }
-#composer:focus-within { border-color: var(--accent); }
-#composer > * { min-height: 3.5rem; }
-textarea { flex: 1 1 24rem; min-width: 0; max-height: min(12rem, 30svh); padding: 1rem; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; resize: none; field-sizing: content; }
+textarea { field-sizing:content; flex: 1 1 16rem; min-width: 0; max-height: min(12rem, 30svh); padding: .75rem; border: 0; background: none; color: inherit; font: inherit; resize: none; }
 ::placeholder { color: var(--muted); opacity: 1; }
 textarea:focus-visible { outline: 0; }
 :is(#load, #send) { flex: 1 0 10rem; padding-inline: .75rem; }
@@ -128,23 +113,186 @@ textarea:focus-visible { outline: 0; }
 #vision { flex: 1 1 8rem; }
 @media (min-width: 48rem) { :is(#load, #send) { flex: none; min-width: 9rem; padding-inline: 1.25rem; } }
 
-.sheet { position: fixed; inset: auto auto 0 var(--pad); width: min(var(--column), 100% - 2 * var(--pad)); max-height: 100svh; padding: 1.25rem; overflow: auto; border: 2px solid var(--ink); border-bottom: 0; background: var(--slab); color: inherit; }
 #sheet:has(~ .sheet:popover-open) { visibility: hidden; }
-#facts { padding-bottom: 1.25rem; color: var(--muted); }
-#sheet > :is(label, button) { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 3.5rem; padding: 0; border-top: 1px solid var(--line); background: none; font-weight: 600; text-align: left; cursor: pointer; }
+#sheet > :is(label,button) { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:2.9rem; padding:0; background:none; text-align:left }
+#sheet > label { font:600 .94rem/1.35 var(--mono); cursor:pointer }
+#sheet button:first-child { justify-content:end; text-decoration:underline }
+#clear,#swap { border-top:1px solid var(--line) }
 input[type=checkbox] { width: 1.5rem; height: 1.5rem; accent-color: var(--accent); cursor: pointer; }
 label:has(:disabled) { color: var(--muted); }
 
-@media (forced-colors: active) { button, textarea { border: 1px solid; } #here { fill: CanvasText; } #missing { fill: GrayText; } }
+@media (forced-colors: active) { button, textarea { border: 1px solid; } #models svg { stroke:CanvasText } }
+.sheet { position:fixed; max-height:calc(100dvh - 2rem); padding:1.25rem; overflow:auto; background:var(--slab); color:inherit; inset:auto var(--pad) 1rem auto; max-width:90vw; width:27rem; box-shadow:0 2px 6px #002d1633,0 15px 40px #002d1644; border:1px solid var(--line) }
+#composer { display:flex; flex-wrap:wrap; margin-top:.5rem; background:var(--slab); padding:.4rem; border:1px solid var(--line); gap:.4rem }
+#composer > * { min-height:3rem }
+#composer:focus-within { outline:2px solid var(--accent) }
+@media(max-width:40rem) {
+  header,footer,#state,#ideas { gap:0 .8rem; font-size:.8rem }
+
+  h1 { font-size:1.15rem }
+  #hero { flex-direction:column; gap:.75rem; padding:.75rem 0 }
+  #intro { width:100% }
+  h2 { font-size:clamp(2rem,9vw,4rem) }
+
+  #intro p, #intro p+p { font-size:.94rem; margin-top:.6rem; max-width:none }
+  #models svg { max-height:clamp(7rem,100vh - 34rem,26vh); margin-bottom:.75rem }
+  #models small { font-size:.8rem }
+  #slab { padding-bottom:.9rem }
+  #ideas { justify-content:space-between }
+  #ideas button { font: .85rem system-ui; text-align:left }
+  #ideas button:last-child { display:none }
+  #state { gap:0 .6rem; justify-content:space-between }
+
+  header { gap:0; padding-block:0 }
+  #sheet { bottom:calc(100dvh - var(--top)); max-height:var(--top); padding-block:.5rem }
+  #composer button { padding:.45rem; font-size:.84rem }
+}
+@media(max-width:36rem) {
+  textarea { flex-basis:100% }
+  footer { justify-content:space-between; gap:0 .45rem }
+}
+header button { width:2.75rem }
+#models span:before { content:""; display:inline-block; width:.65em; height:.65em; border:2px solid var(--line); border-radius:100%; margin-right:.45em }
+#models [aria-pressed=true] span:before { border-color:var(--accent); background:var(--accent); box-shadow:inset 0 0 0 2px var(--ground) }
+#fold { display:flex; align-items:center; min-height:32px; height:32px; padding:0; margin:0 var(--pad) 1rem; text-align:left; background:var(--sunken); transform-origin:top left }
+#fold:before { content:"+"; display:inline-block; width:2rem; text-align:center }
+#fold[aria-expanded=true]:before { content:"−" }
+#fold svg { margin-left:auto; width:45%; height:100%; fill:var(--lime); stroke:var(--forest); transform-origin:top left }
+#hero:has([hidden]):has(+ #log:not(:empty)) { display:none }
+#hero:has([hidden]) #intro { margin:auto; width:min(100%,46rem) }
+#fork { inset:auto; margin:0; width:fit-content; max-width:min(30rem,100vw - 2rem); padding:.8rem }
+#fork button:last-child { background:none; text-decoration:underline }
+#fork button, .versions button { margin:.25rem; overflow-wrap:anywhere; max-width:100% }
+#fork [aria-pressed=true], .versions [aria-pressed=true], .picked, .selected { box-shadow:inset 0 -4px #d72f92; background:var(--ink); color:var(--slab) }
+.token { cursor:pointer }
+:is(.picking,.hint) .token { text-decoration:underline dotted; text-underline-offset:.25em }
+.token:focus-visible, .selected { background:var(--ink); color:var(--slab) }
+@media(hover:hover) and (pointer:fine) { .token:hover { background:var(--ink); color:var(--slab) } }
+.answer:has(~ .question,~ .answer) .actions button:nth-last-child(-n+2), [aria-busy=true] .actions { display:none }
+[data-scene=ready] :is(#space,#state details), [data-scene=loading] #ideas, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
+#models path[fill="#cff367"] { stroke:var(--forest) }
+@media(max-width:27rem) {
+  footer { display:grid; grid-template-columns:1fr auto }
+  #figure { grid-column:1; grid-row:3 }
+  #figure:has(b:empty) { display:none }
+  footer a:first-of-type { grid-row:1; grid-column:2 }
+  footer a { text-align:right }
+}
+
+.versions { margin-bottom:.65rem }
+@media(max-width:23rem) {
+  #state,footer { font-size:.75rem }
+  #intro p,#intro p+p { font-size:.875rem; line-height:1.35 }
+  #models svg { max-height:17vh; margin-bottom:.25rem }
+  .answer .actions button { font-size:.8rem; padding-inline:.3rem }
+  .actions { gap:.25rem }
+}
+@media(min-width:51rem) {
+  #load, #send { min-height:3.4rem; font-size:1.05rem }
+  #state { column-gap:1.75rem }
+}
+@media(max-height:540px) {
+  footer, #ideas, body:has(#log:not(:empty)) header { display:none }
+  #slab { padding-bottom:.25rem }
+  #attachment,#status { max-height:18dvh; overflow:auto }
+}
+.actions button { font-size:.86rem; padding:.45rem .55rem }
+[data-scene=loading] #lang { display:none }
+h2 { text-wrap:balance; text-box:trim-both cap alphabetic }
+:lang(pl) h2 { font-size:clamp(1.7rem,5.6vw,6.2rem) }
+@media(max-width:40rem) { :lang(pl) h2 { font-size:8vw } }
+progress:indeterminate { visibility:hidden }
+@media(min-width:40rem) and (max-width:64rem) and (orientation:portrait) {
+  #hero { flex-direction:column; align-items:stretch; gap:2rem }
+  #intro { width:100% }
+  #intro p { max-width:36em }
+  #models { flex:none }
+  #models svg { max-height:min(44vh,100vh - 36rem) }
+}
 </style>
+</head>
+<body data-scene="first">
+<header>
+  <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z"/></svg>llm.wasm</h1>
+  <button id="lang" data-pl="EN">PL</button>
+  <button id="theme"><svg width="18" height="18" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="8" fill="none"/><path fill="currentColor" d="M9 1a8 8 0 0 1 0 16Z"/></svg></button>
+</header>
+<main>
+  <button id="fold" hidden></button>
+  <div id="scroll" tabindex="0">
+    <div id="hero">
+      <div id="intro">
+        <h2 data-pl="Pogadaj z plikiem.">Talk to a file.</h2>
+        <p data-pl="Ten plik to model AI. Pobierasz go raz, potem odpowiada na Twoim urządzeniu.">Chat with a model on your device. Download the AI file once.</p>
+        <p data-pl="Rozmowa zostaje w tej karcie, chyba że podłączysz serwer narzędzi. Mały model się myli.">Messages stay in this tab unless you connect a tool server. Small models make mistakes.</p>
+      </div>
+      <div id="models">
+        <button id="little" aria-pressed="false"><svg aria-hidden="true"></svg><span>Qwen3.5-2B</span><small>1.21 GB</small></button>
+        <button id="big" aria-pressed="true"><svg aria-hidden="true"></svg><span>Qwen3.5-4B</span><small>2.58 GB</small></button>
+      </div>
+    </div>
+    <div id="log" role="log"></div>
+  </div>
+  <div id="slab">
+    <button id="latest" hidden data-pl="Ostatnia odpowiedź">Latest reply</button>
+    <div id="alert" role="alert" hidden></div>
+    <div id="state">
+      <details>
+        <summary data-pl="Co pobierasz">Downloads</summary>
+        <table>
+          <tr><th>Hugging Face<br><span id="name"></span></th><td id="size"></td></tr>
+          <tr><th>100 Mb/s</th><td id="time"></td></tr>
+          <tr><th>jsDelivr<br>wllama 4.1.0</th><td id="engine">2.3 MB</td></tr>
+          <tr><th>Qwen3.5-2B<br><span data-pl="Czytanie obrazów przy pierwszym użyciu">Reading images on first use</span></th><td id="reader"></td></tr>
+        </table>
+      </details>
+      <span id="space"></span>
+      <p id="status" role="status"></p>
+    </div>
+    <div id="ideas">
+      <button data-pl="Jak lata pszczoła?">How do bees navigate?</button>
+      <button data-pl="Napisz haiku.">Write a haiku.</button>
+      <button data-pl="Napisz mail: przekładam spotkanie na czwartek.">Write an email that moves our meeting to Thursday.</button>
+    </div>
+    <form id="composer">
+      <div id="attachment" hidden><img id="preview" alt=""><span id="vision"></span><button type="button" id="detach" data-pl="Usuń obraz">Remove image</button></div>
+      <textarea id="input" rows="1" placeholder="Ask a question"></textarea>
+      <button type="button" id="options" popovertarget="sheet" data-pl="Opcje">Options</button>
+      <button id="load" disabled>Download Qwen3.5-4B, 2.58&nbsp;GB</button>
+      <button id="send" data-pl="Wyślij">Send</button>
+    </form>
+    <progress id="progress" hidden></progress>
+  </div>
+</main>
+<footer>
+  <span id="session"></span>
+  <span data-pl="w przeglądarce">in your browser</span>
+  <span id="figure"><b id="number"></b><span id="unit"></span></span>
+  <a href="https://github.com/NetBr3ak/llm.wasm">GitHub</a>
+  <a href="LICENSE">Apache 2.0</a>
+</footer>
+<div id="sheet" class="sheet" popover role="dialog">
+  <button popovertarget="sheet" popovertargetaction="hide" data-pl="Zamknij">Close</button>
+  <label data-pl="Najpierw pomyśl">Think first <input type="checkbox" id="think"></label>
+  <button id="attach" disabled data-pl="Dodaj obraz">Add an image</button>
+  <button id="tools" data-pl="Podłącz narzędzia">Connect tools</button>
+  <button id="clear" aria-live="polite" disabled data-pl="Nowa rozmowa">New chat</button>
+  <button id="save" disabled data-pl="Zapisz rozmowę">Save chat</button>
+  <button id="swap" disabled></button>
+  <button id="remove" aria-live="polite" disabled data-pl="Usuń pliki">Delete files</button>
+  <small id="facts" hidden></small>
+</div>
+<div id="fork" popover class="sheet" role="dialog"></div>
+<input type="file" id="picker" accept="image/*" hidden>
 <script type="module">
 import { oldestKept, collect, neutral, looping, listed, sections } from './history.js'
-import { WIDTH, PITCH, PARTS, SMALL_PARTS, lines } from './model-file.js'
-import CHAT_TEMPLATE from './template.jinja'
+import { PARTS, SMALL_PARTS, stack } from './model-file.js'
+import { candidates, continuation } from './fork.js'
+import { template } from './template.js'
 
 const $ = id => document.getElementById(id)
 const [scroll, log, number, unit, sheet, facts, theme, input, send, status, think, clear, load, swap, save, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest] =
-  ['scroll', 'log', 'number', 'unit', 'sheet', 'facts', 'theme', 'input', 'send', 'status', 'think', 'clear', 'load', 'swap', 'save', 'remove', 'progress', 'alert', 'attach', 'picker', 'attachment', 'preview', 'vision', 'detach', 'latest'].map($)
+  'scroll log number unit sheet facts theme input send status think clear load swap save remove progress alert attach picker attachment preview vision detach latest'.split(' ').map($)
 
 const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.min.js', 'sha384-gsf8j/S7uKa1xo9wZGzP8FEAXBhDMAGbufgRU6dpd00z+EiPr/HwoUeyEAi3dd1W']
 const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm', 'sha384-fTPrE/yOX/LDzbbPAhl2pgdbnUrPuFEgZEmRPZy4MxPKCJjQ+m+0LGQr5KqXUe1z']
@@ -170,57 +318,115 @@ const FEATURES = {
 }
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}
-const REMOVE = remove.textContent, CLEAR = clear.textContent
-
+let REMOVE,CLEAR
 let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
-let turns = [], transcript = [], selection = 0, before
+let turns = [], selection = 0, before, editing
 
 const root = document.documentElement
-const system = matchMedia('(prefers-color-scheme: dark)')
-let chosen, choice
+if (window.visualViewport) {
+  const update = () => {
+    if (visualViewport.scale === 1) {
+      document.body.style.height = visualViewport.height+'px'
+      document.body.style.top = visualViewport.offsetTop+'px'
+    }
+  }
+  visualViewport.onresize = visualViewport.onscroll = update
+}
+const system = matchMedia('(prefers-color-scheme: dark)'), reduced = matchMedia('(prefers-reduced-motion)')
+const fold = $('fold'), lang = $('lang')
+let choice, hinted, pl = navigator.language.startsWith('pl')
 try {
-  chosen = localStorage['llm:theme']
   choice = localStorage['llm:model']
+  pl = (localStorage['llm:lang'] ?? navigator.language).startsWith('pl')
 } catch {}
+const L = (en,polish) => pl ? polish : en
 const small = () => navigator.userAgentData?.mobile || /Mobi/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) < 8
-const dark = () => chosen ? chosen === 'dark' : system.matches
+const dark = () => root.style.colorScheme ? root.style.colorScheme === 'dark' : system.matches
 
+const readyText = () => gpu ? L('Ready. Uses the graphics chip.','Gotowy. Liczy karta graficzna.') : L('Ready. Uses the processor, slower.','Gotowy. Liczy procesor, wolniej.')
+const slowText = () => gpu ? '' : L('Slower replies on the processor.','Na procesorze odpowiada wolniej.')
 function dress() {
-  root.style.colorScheme = chosen ?? ''
-  theme.textContent = dark() ? 'Light theme' : 'Dark theme'
+  theme.ariaLabel = theme.title = dark() ? L('Light theme','Jasny motyw') : L('Dark theme','Ciemny motyw')
+}
+function animate(node,from,duration=240) {
+  if (!reduced.matches && !document.hidden) node.animate([from,{}],{duration,easing:'cubic-bezier(.23,1,.32,1)'})
+}
+const models = $('models')
+function collapse(shut) {
+  if (shut === models.hidden) return
+  const bounds = models.querySelector('[aria-pressed=true] svg').getBoundingClientRect()
+  models.hidden = shut
+  stuck = shut
+  fold.ariaExpanded = !shut
+  nameFold()
+  scroll.scrollTop = 0
+  if (shut) {
+    const strip = fold.lastChild
+    const rect = strip.getBoundingClientRect()
+    animate(strip,{transform:`translate(${bounds.x-rect.x}px,${bounds.y-rect.y}px) scale(${bounds.width/rect.width},${bounds.height/32})`})
+    if (log.firstChild) animate(log,{transform:`translateY(${bounds.bottom-rect.y}px)`})
+  } else animate(models,{transform:'scaleY(.1)',opacity:0},320)
+}
+fold.onclick = () => collapse(!models.hidden)
+function nameFold() {
+  fold.ariaLabel = (models.hidden ? L('Show model files','Pokaż pliki modeli') : L('Hide model files','Ukryj pliki modeli'))+' '+fold.textContent
 }
 
 const scene = name => { document.body.dataset.scene = name }
 
-let onDevice = 0
+let onDevice = 0, free, painted=0
+const mb = n => Math.round(n / 1e6)
 function paint(bytes = onDevice) {
   onDevice = bytes
-  const { here, missing } = lines(24, bytes, model.parts)
-  $('file').setAttribute('viewBox', `0 0 ${WIDTH} ${24 * PITCH}`)
-  $('here').setAttribute('d', here)
-  $('missing').setAttribute('d', missing)
+  for (const [file,button] of [[LARGE,$('big')],[SMALL,$('little')]]) {
+    const n = file === model ? bytes : file.bytes - left([file])
+    button.ariaPressed = file === model
+    button.disabled = file === LARGE && swap.hidden || document.body.dataset.scene === 'loading'
+    button.onclick = () => { if (!busy && model !== file) swap.click() }
+    const svg = button.firstChild
+    const [empty, full] = stack(file.parts, n)
+    svg.setAttribute('viewBox', '0 0 202 318')
+    svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="#cff367" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1  .5 50 -7)">${file.name.slice(-2)}</text></g>`
+    button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n ? `${mb(n)} / ${mb(file.bytes)} MB` : size(file.bytes)
+  }
 }
-
 function show(value, label) {
   number.textContent = value
   unit.textContent = label && ` ${label}`
 }
 
+function session() {
+  const current = running ?? model
+  fold.textContent = current.name
+  nameFold()
+  if (running) {
+    const svg = models.querySelector('svg').cloneNode()
+    svg.setAttribute('viewBox','0 0 '+running.bytes/12e6+' 200')
+    svg.setAttribute('preserveAspectRatio','none')
+    svg.innerHTML = '<path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="'+stack(running.parts,running.bytes,true)[1]+'"/>'
+    fold.append(svg)
+  }
+  $('session').textContent = label(current)
+}
+
 function offer() {
-  load.textContent = `Download ${label(model)}`
+  const need = left([model])
+  load.textContent = need ? L('Download ','Pobierz ')+model.name.slice(-2)+', '+size(need) : L('Load ','Wczytaj ')+model.name
   const next = model === LARGE ? SMALL : LARGE
-  swap.textContent = `Switch to ${left([next]) ? label(next) : next.name}`
-  $('name').textContent = `${model.name}, from Hugging Face`
+  swap.textContent = L('Switch to ','Przełącz na ')+next.name
+  $('name').textContent = model.name
   $('size').textContent = size(model.bytes)
-  $('reader').textContent = size(READER.bytes + (model === LARGE ? SMALL.bytes : 0))
-  $('file').setAttribute('aria-label', `The ${model.name} model file as blocks, each the size of one of its parts. Filled blocks are downloaded.`)
+  $('time').textContent = '~'+Math.ceil(model.bytes / 750e6)+' min'
+  $('reader').textContent = size(left([SMALL, READER]) - (model === SMALL ? need : 0))
+  session()
+  $('space').textContent = (free == null ? '' : need>free ? L('Not enough space, missing ','Za mało miejsca, brakuje ')+size(need-free) : L('Fits, ','Zmieści się, wolne ')+size(free)+L(' free','')).trim()
   paint(model.bytes - left([model]))
 }
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
-const count = n => n === 1 ? '1 token' : `${n} tokens`
-const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2)}\u00a0GB`
-const label = ({ name, bytes }) => `${name}, ${size(bytes)}`
+
+const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2).replace('.',pl?',':'.')}\u00a0GB`
+const label = ({ name, bytes }) => `${name} ${size(bytes)}`
 const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(file => file.url === url)?.size ?? 0)), 0)
@@ -236,16 +442,20 @@ function engineFile() {
 }
 
 function fail(title, text, label, act) {
-  alert.replaceChildren(el('strong', title), el('p', text), Object.assign(el('button', label), { onclick: act }))
+  alert.replaceChildren(el('strong',title),el('p',text),action(label,e=>{ e.target.disabled = true; act(e) }))
   alert.hidden = false
+  if (wllama && !ready) swap.disabled = false
   progress.hidden = true
   status.textContent = ''
   show('', '')
   if (navigator.userActivation.hasBeenActive) alert.lastChild.focus()
 }
 
-const reload = () => location.reload()
-const elsewhere = ['Copy the address', ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = 'Copied' }, () => { target.textContent = location.href })]
+const reload = () => {
+  try { sessionStorage['llm:draft'] = input.value } catch {}
+  location.reload()
+}
+const elsewhere = [L('Copy URL','Kopiuj adres'), ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = L('Copied','Skopiowano') }, () => { target.textContent = location.href })]
 
 function inline(node, text) {
   text.split(/(\*\*[^*\n]+\*\*|(?<![\w*])\*(?!\s)[^*\n]+(?<!\s)\*(?![\w*])|`[^`\n]+`|^#{1,6} [^\n]*)/m).forEach((part, i) => {
@@ -298,100 +508,283 @@ function blocks(text) {
 }
 
 let stuck = true, byHand = false
-const follow = () => { if (stuck && log.childElementCount) scroll.scrollTop = scroll.scrollHeight }
+const atEnd = () => scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 1
+const follow = () => {
+  latest.hidden = stuck || atEnd()
+  if (stuck && log.firstChild) scroll.scrollTop = scroll.scrollHeight
+}
 for (const kind of ['wheel', 'touchmove', 'pointerdown', 'keydown']) scroll.addEventListener(kind, () => { byHand = true }, { passive: true })
-scroll.addEventListener('scroll', () => {
-  if (byHand) stuck = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 1
+scroll.onscroll = () => {
+  if (byHand) stuck = atEnd()
   if (stuck) byHand = false
-  latest.hidden = stuck || !log.childElementCount
   follow()
+}
+const resize = new ResizeObserver(()=>{
+  sheet.style.setProperty('--top',$('composer').getBoundingClientRect().top-8+'px')
+  requestAnimationFrame(follow)
 })
-const resize = new ResizeObserver(follow)
 resize.observe(log)
 resize.observe(scroll)
-latest.addEventListener('click', () => {
+latest.onclick = () => {
   stuck = true
   byHand = false
   follow()
   input.focus({ preventScroll: true })
-})
+}
 
 function copyButton(text, body) {
-  const button = el('button', 'Copy reply', 'copy')
-  button.setAttribute('aria-live', 'polite')
+  const button = el('button', L('Copy','Kopiuj'), 'copy')
+  button.ariaLive = 'polite'
   let timer
   button.onclick = async () => {
     try {
       await navigator.clipboard.writeText(text.trim())
-      button.textContent = 'Copied'
+      button.textContent = L('Copied','Skopiowano')
     } catch {
-      const range = document.createRange()
-      range.selectNodeContents(body)
-      const selection = getSelection()
-      selection.removeAllRanges()
-      selection.addRange(range)
-      button.textContent = 'Selected · copy manually'
+      getSelection().selectAllChildren(body)
+      button.textContent = L('Copy selection','Skopiuj zaznaczenie')
     }
     clearTimeout(timer)
-    timer = setTimeout(() => { button.textContent = 'Copy reply' }, 2500)
+    timer = setTimeout(() => { button.textContent = L('Copy','Kopiuj') }, 2500)
   }
   return button
 }
 
-function againButton() {
-  log.querySelector('.again')?.remove()
-  const button = el('button', 'Try again', 'again')
-  button.onclick = () => {
-    if (busy) return
-    const turn = turns.at(-1), lines = transcript.slice(turn.at), range = lastTurn()
-    turns.pop()
-    transcript.length = turn.at
-    before = { turn, lines, nodes: range.extractContents() }
-    post(turn.text, turn.image)
+function edit(turn) {
+  editing = turn
+  send.textContent = turn ? L('Replace','Zastąp') : L('Send','Wyślij')
+}
+
+function retry(turn, revise) {
+  if (busy || !alert.hidden) return
+  if (revise) {
+    edit(turn)
+    input.value = turn.text
+    setAttached(turn.image)
+    input.focus()
+    return
   }
-  return button
+  before = { nodes:extract(), turn:turns.pop() }
+  post(turn.text, turn.image)
+  editing = undefined
+}
+
+const action = (name, onclick) => Object.assign(el('button',name),{ onclick })
+
+function swapBranch(from, to) {
+  edit()
+  from.nodes = extract(from.node)
+  from.tail = turns.splice(from.index)
+  if (to) {
+    turns.push(...to.tail)
+    log.append(to.nodes)
+    branches(to)
+    to.node.querySelector('[aria-pressed=true]')?.focus()
+  }
+}
+
+function branches(a) {
+  const bar = a.node.firstChild
+  bar.replaceChildren()
+  if (a.versions.length < 2) return
+  a.versions.forEach((v,i) => {
+    const button = action(L('Version ','Wersja ')+(i+1)+(v.mark<0 ? '' : ': '+wordName(v.parts,v.mark))+(v.tail?.length>1 ? L(' + later chat',' + dalsza rozmowa') : ''), () => {
+      if (!busy && a !== v) swapBranch(a,v)
+    })
+    button.ariaPressed = a === v
+    bar.append(button)
+  })
+}
+
+function tokenize(a) {
+  const {body,text,parts} = a
+  const walker = document.createTreeWalker(body,NodeFilter.SHOW_TEXT)
+  let nodes = [], at = 0, i = 0, start = 0
+  while (walker.nextNode()) nodes.push(walker.currentNode)
+  const buttons = []
+  for (const node of nodes) {
+    const pos = text.indexOf(node.data,at)
+    if (pos < 0 || !node.length) continue
+    at = pos
+    const end = pos+node.length
+    while (at < end && i < parts.length) {
+      const stop = start+parts[i].length
+      if (stop > at) {
+        const index = i
+        const piece = text.slice(at,Math.min(end,stop)), word = piece.trimStart()
+        node.before(piece.slice(0,piece.length-word.length))
+        if (word) {
+          const b = el('span',word,'token')
+          node.before(b)
+          b.onclick = () => alternatives(a,index,b)
+          b.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') b.click()
+            else if (['ArrowLeft','ArrowRight'].includes(e.key)) buttons[buttons.indexOf(b)+(e.key==='ArrowLeft'?-1:1)]?.focus()
+            else return
+            e.preventDefault()
+          }
+          if (index === a.mark) b.classList.add('picked')
+          buttons.push(b)
+        }
+        at = Math.min(end,stop)
+      }
+      if (stop <= end) { start = stop; i++ }
+    }
+    node.remove()
+  }
+  return buttons
+}
+
+function wordName(parts,i,v=parts[i]) {
+  return !v.trim() ? L('new line','nowy wiersz') : (/^\s/.test(v) ? '' : parts.slice(0,i).join('').match(/\S*$/)[0])+v.trim()
+}
+
+async function alternatives(a,i,b) {
+  if (busy || !getSelection().isCollapsed || !alert.hidden) return
+  const popup = $('fork'), prefix = a.parts.slice(0,i).join('')
+  const lookup = controller = new AbortController()
+  const place = () => {
+    popup.style.left = 0
+    popup.style.maxHeight = ''
+    const r = b.getBoundingClientRect(), h = popup.offsetHeight
+    const room = $('slab').getBoundingClientRect().top-r.bottom-12, below = room >= Math.min(h,r.top)
+    popup.style.maxHeight = (below ? room : r.top-12)+'px'
+    popup.style.top = (below ? r.bottom+8 : Math.max(4,r.top-h-8))+'px'
+    popup.style.left = Math.max(16,Math.min(r.left,innerWidth-popup.offsetWidth-16))+'px'
+  }
+  b.focus()
+  b.classList.add('selected')
+  const other = running !== a.model || a.reader && !seeing()
+  const title = el('p',other?L('First loading ','Najpierw wczytam ')+a.model.name:L('Checking…','Sprawdzam…'))
+  title.ariaLive = 'polite'
+  const close = action(L('Cancel','Anuluj'),()=>popup.hidePopover())
+  popup.replaceChildren(title,close)
+  popup.onbeforetoggle = e => {
+    if (e.newState === 'closed') {
+      lookup.abort()
+      b.classList.remove('selected')
+      popup.onbeforetoggle = null
+      popup.replaceChildren()
+    }
+  }
+  popup.ariaLabel = title.textContent
+  stuck = false
+  setBusy(true)
+  popup.showPopover({source:b})
+  place()
+  close.focus()
+  let timer
+  try {
+    if (other) {
+      await new Promise(resolve=>setTimeout(resolve,1000))
+      lookup.signal.throwIfAborted()
+      await change(a.model,a.reader)
+    }
+    timer = setTimeout(()=>{ title.textContent=L('Reading the answer again…','Czytam odpowiedź jeszcze raz…'); place() },1000)
+    const result = await wllama.createChatCompletion(continuation(a.request,a.reasoning,prefix,lookup.signal,true))
+    lookup.signal.throwIfAborted()
+    const options = candidates(result)
+    if (!options.length) throw Error(L('No alternatives','Brak alternatyw'))
+    popup.ariaLabel = title.textContent = L('Instead of “','Zamiast „')+wordName(a.parts,i)+'”'
+    for (const value of options) {
+      const button = action(wordName(a.parts,i,value),()=>{
+        if (busy || !b.isConnected) return
+        popup.hidePopover()
+        if (value === a.parts[i]) return
+        swapBranch(a)
+        turns.push({...a.base, messages:[...a.base.messages]})
+        controller = new AbortController()
+        halted = false
+        stuck = true
+        setBusy(true)
+        const parts = [...a.parts.slice(0,i),value]
+        generate(a.request,a,parts)
+      })
+      button.ariaPressed = value === a.parts[i]
+      popup.lastChild.before(button)
+    }
+  } catch (e) {
+    if (e.name === 'RuntimeError') { popup.hidePopover(); return failed(e) }
+    title.textContent = firstLine(e)
+  } finally {
+    clearTimeout(timer)
+    close.textContent = L('Close','Zamknij')
+    progress.hidden = true
+    status.textContent = ''
+    setBusy(false,false)
+    if (popup.matches(':popover-open')) {
+      place()
+      popup.querySelector('button').focus()
+    } else if (alert.hidden) b.focus()
+  }
 }
 
 function render() {
-  const { text, reasoning, calls, thought, body, writing } = answer
+  const a = answer, { text, reasoning, calls, thought, body, writing } = a
   thought.hidden = !reasoning.trim()
   thought.lastChild.textContent = reasoning.trim()
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
   body.replaceChildren(...blocks(text))
+  if (a.speed) show(a.speed.toFixed(1).replace('.',pl?',':'.'), L('tokens/s','tokena/s'))
   if (writing) {
     const line = body.querySelector(':scope > :last-child:not(hr)') ?? body
     const end = line.lastChild?.matches?.('ol, ul') ? [...line.querySelectorAll('li')].at(-1) : line
     end.append(el('span', '', 'caret'))
-    if (answer.speed) show(answer.speed.toFixed(1), 'tokens/s')
     status.textContent = answer.status
   } else if (text.trim() || !calls.length) {
     const actions = el('div', '', 'actions')
-    if (text.trim()) actions.append(copyButton(text, body))
-    actions.append(againButton())
+    if (text.trim()) {
+      const words = tokenize(a)
+      if (!hinted && !reduced.matches) {
+        hinted = true
+        body.classList.add('hint')
+        setTimeout(()=>body.classList.remove('hint'),1800)
+      }
+      actions.append(copyButton(text,body), action(L('Change a word','Zmień słowo'), () => {
+        const pick = body.classList.toggle('picking')
+        for (const b of words) {
+          b.role = pick ? 'button' : null
+          if (pick) b.tabIndex = -1
+          else b.removeAttribute('tabindex')
+        }
+        if (pick && words.length) {
+          stuck = false
+          words[0].tabIndex = 0
+          words[0].focus()
+        }
+      }))
+    }
+    actions.append(action(L('Retry','Ponów'),()=>retry(turns.at(-1))),action(L('Edit','Edytuj'),()=>retry(turns.at(-1),true)))
     body.after(actions)
   }
   answer.frame = 0
 }
 
-function startAnswer() {
+function startAnswer(request, parent, parts) {
   const node = el('article', '', 'answer'), thought = el('details', '', 'thought'), body = el('div')
   thought.open = true
-  thought.append(el('summary', 'Thinking'), el('div'))
-  node.append(thought, body)
+  thought.append(el('summary', L('Thinking','Rozumowanie')), el('div'))
+  node.append(el('div','','versions'),thought,body)
   log.append(node)
-  answer = { text: '', reasoning: '', calls: [], status: status.textContent, thought, body, writing: true, folded: false, frame: 0, checked: 0, looped: false }
+  const t = turns.at(-1)
+  answer = { request, node, model:running, reader:seeing()?MMPROJ:undefined, parts, mark: parts.length-1, index: turns.length-1, base:{...t,messages:[...t.messages]}, versions:parent?.versions ?? [], text:parts.join(''), reasoning:parent?.reasoning ?? '', calls: [], status: status.textContent, thought, body, writing: true, checked: 0 }
+  answer.versions.push(answer)
+  node.versions = answer.versions
+  branches(answer)
   render()
 }
 
-function setBusy(on) {
+function setBusy(on,focus=true) {
   busy = on
-  log.setAttribute('aria-busy', on)
-  send.textContent = on && ready ? 'Stop' : 'Send'
+  log.ariaBusy = on
+  if (on && ready) send.textContent = 'Stop'
+  else edit(editing)
   send.disabled = on && !ready
+  remove.disabled = on || !stored.length
   think.disabled = on
   attach.disabled = swap.disabled = on || !ready
-  clear.disabled = save.disabled = on || !ready || !transcript.length
-  input.focus()
+  clear.disabled = save.disabled = on || !ready || !turns.length
+  if (!on && focus) input.focus({ preventScroll: true })
 }
 
 function stop() {
@@ -422,21 +815,17 @@ function setAttached(image) {
   if (!image) return
   preview.src = URL.createObjectURL(image)
   const need = left([SMALL, READER])
-  vision.textContent = seeing() ? '' : `${SMALL.name} reads images. ${need ? `It needs a one-time download of ${size(need)}, which` : 'It'} starts when you send.`
+  vision.textContent = seeing() ? '' : L('On send: ','Po wysłaniu: ')+SMALL.name+(need?' + '+size(need):'')
 }
 
 async function attachImage(file) {
   if (attach.disabled) {
-    if (document.body.dataset.scene === 'first') status.textContent = 'Start the model first, then add an image.'
+    if (document.body.dataset.scene === 'first') status.textContent = L('Load a model first.','Najpierw wczytaj model.')
     return
   }
   const current = ++selection
   if (!file?.type.startsWith('image/')) {
-    status.textContent = 'Only images can be attached.'
-    return
-  }
-  if (!wllama) {
-    status.textContent = 'The engine is not ready.'
+    status.textContent = L('Images only.','Tylko obrazy.')
     return
   }
   try {
@@ -456,29 +845,30 @@ async function attachImage(file) {
     }
   } catch (error) {
     if (selection !== current) return
-    status.textContent = `This image could not be read: ${firstLine(error)}.`
+    status.textContent = L('Image error: ','Błąd obrazu: ')+firstLine(error)
   }
 }
 
-function lastTurn() {
+function extract(start=turns.at(-1).question) {
   const range = new Range()
-  range.setStartBefore(turns.at(-1).question)
+  range.setStartBefore(start)
   range.setEndAfter(log.lastChild)
-  return range
+  return range.extractContents()
 }
 
 function forgetImages(nodes) {
+  for (const node of nodes.querySelectorAll('.answer')) {
+    for (const version of node.versions.splice(0)) if (version.nodes) forgetImages(version.nodes)
+  }
   for (const img of nodes.querySelectorAll('img')) URL.revokeObjectURL(img.src)
 }
 
 function takeBack() {
-  const range = lastTurn(), turn = turns.pop()
-  transcript.length = turn.at
-  forgetImages(range.extractContents())
+  forgetImages(extract())
+  const turn = turns.pop()
   answer = undefined
   if (!before) return turn
   turns.push(before.turn)
-  transcript.push(...before.lines)
   log.append(before.nodes)
   before = undefined
 }
@@ -498,7 +888,7 @@ function refuse(text) {
 
 function progressText({ prompt_progress: read, timings }) {
   if (timings?.predicted_n > 1) return ''
-  if (read) return `Reading ${read.processed - read.cache} of ${read.total - read.cache} tokens`
+  if (read) return L('Reading ','Czytam ')+(read.processed-read.cache)+' / '+(read.total-read.cache)
 }
 
 async function stream(chunks) {
@@ -508,7 +898,7 @@ async function stream(chunks) {
       if (answer.looped) continue
       const delta = chunk.choices[0]?.delta
       answer.reasoning += delta?.reasoning_content ?? ''
-      answer.text += delta?.content ?? ''
+      if (delta?.content) { answer.parts.push(delta.content); answer.text += delta.content }
       if (performance.now() - answer.checked > LOOP_CHECK_MS) {
         answer.checked = performance.now()
         const end = looping(answer.text)
@@ -531,26 +921,26 @@ async function stream(chunks) {
   return { timings, finish }
 }
 
-function summarize({ predicted_n, prompt_n, prompt_per_second, cache_n }, finish) {
-  facts.textContent = `The last answer: wrote ${count(predicted_n)}, read ${count(prompt_n)} at ${prompt_per_second.toFixed(1)} tokens/s. Context: ${cache_n + prompt_n + predicted_n} of ${CONTEXT}.`
+function summarize({ predicted_n, prompt_n, cache_n }, finish) {
+  facts.textContent = L('Last reply: ','Ostatnia odpowiedź: ')+predicted_n+L(' tokens. Chat memory: ',' tokenów. Pamięć rozmowy: ')+(cache_n+prompt_n+predicted_n)+' / '+CONTEXT
   facts.hidden = false
-  return finish === 'length' ? `The answer was cut at ${predicted_n} tokens (word pieces). Ask the model to continue.` : ''
+  return finish === 'length' ? L('Token limit reached.','Limit tokenów.') : ''
 }
 
 async function useTools(calls) {
   rounds++
-  status.textContent = `Calling ${calls.map(call => call.function.name).join(', ')}`
+  status.textContent = calls.map(call=>call.function.name).join(', ')
   const { results, note } = await mcp.use(calls, controller.signal)
   log.append(note)
   for (const [i, call] of calls.entries()) await add({ role: 'tool', tool_call_id: call.id, content: neutral(results[i]) })
   if (!halted) return ask()
-  ended('Stopped.')
+  ended(L('Stopped.','Zatrzymano.'))
 }
 
 function ended(text) {
-  if (before) return refuse(`${text} The earlier answer is back.`)
+  if (before) return refuse(text)
   const actions = el('div', '', 'actions')
-  actions.append(againButton())
+  actions.append(action(L('Retry','Ponów'),()=>retry(turns.at(-1))))
   log.append(actions)
   setBusy(false)
   status.textContent = text
@@ -558,7 +948,7 @@ function ended(text) {
 
 function forgetBefore({ question }) {
   log.querySelector('.forgotten')?.remove()
-  question.before(el('p', 'The model no longer reads the messages above. The chat is longer than it can hold.', 'forgotten'))
+  question.before(el('p', L('Earlier messages are outside the context.','Wcześniejsze wiadomości są poza kontekstem.'), 'forgotten'))
 }
 
 async function ask() {
@@ -568,48 +958,59 @@ async function ask() {
     const room = CONTEXT - limit - await measure(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
     if (kept < 0 && turns.at(-1).messages.length > 1) return full()
-    if (kept < 0) return refuse(`Your message is too long: ${turns.at(-1).tokens} tokens (word pieces), the limit is ${room}. Shorten it and send it again.`)
+    if (kept < 0) return refuse(L('Shorten message: ','Skróć wiadomość: ')+turns.at(-1).tokens+' / '+room)
     if (kept) forgetBefore(turns[kept])
-    turns.splice(0, kept)
-    startAnswer()
-    const { timings, finish } = await stream(await wllama.createChatCompletion({
-      messages: [{ role: 'system', content: SYSTEM }, ...turns.flatMap(turn => turn.messages)],
-      tools,
-      stream: true,
-      abortSignal: controller.signal,
-      max_tokens: limit,
-      return_progress: true,
-      timings_per_token: true,
-      chat_template_kwargs: { enable_thinking: think.checked },
-      ...(think.checked ? THINKING : { ...SAMPLING, ...DRY }),
-    }))
-    cancelAnimationFrame(answer.frame)
-    answer.writing = false
-    render()
-    const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
-    if (calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
-    if (answer.text.trim()) transcript.push(`## ${running.name}\n\n${answer.text.trim()}`)
-    await add(message)
-    if (message.tool_calls) return await useTools(calls)
-    if (before && !answer.text.trim()) return refuse(halted ? 'Stopped. The earlier answer is back.' : 'No new answer came. The earlier one is back.')
-    if (before) forgetImages(before.nodes)
-    before = undefined
-    setBusy(false)
-    const cut = timings ? summarize(timings, finish) : ''
-    if (answer.looped) status.textContent = 'Stopped: the answer started repeating itself.'
-    else if (halted) status.textContent = 'Stopped.'
-    else status.textContent = calls.length ? `Stopped after ${ROUNDS} tool rounds.` : cut
+    else log.querySelector('.forgotten')?.remove()
+    await generate({
+      messages: [{ role: 'system', content: SYSTEM }, ...turns.slice(kept).flatMap(turn => turn.messages)],
+      tools, max_tokens:limit,
+      chat_template_kwargs:{enable_thinking:think.checked},
+      ...(think.checked ? THINKING : { ...SAMPLING,...DRY })
+    })
   } catch (error) {
     failed(error)
   }
 }
 
+async function generate(request, parent, parts=[]) {
+  try {
+    startAnswer(request,parent,parts)
+    const options = parent ? continuation(request,parent.reasoning,answer.text,controller.signal,false,parts.length) : request
+    const { timings, finish } = await stream(await wllama.createChatCompletion({
+      ...options, stream:true, abortSignal:controller.signal,return_progress:true,timings_per_token:true
+    }))
+    cancelAnimationFrame(answer.frame)
+    answer.writing = false
+    render()
+    const calls = finish === 'tool_calls' ? answer.calls : [], message = { role: 'assistant', content: neutral(answer.text) }
+    if (!parent && calls.length && rounds < ROUNDS) message.tool_calls = neutral(calls)
+    message.author = running.name
+    await add(message)
+    if (message.tool_calls) return await useTools(calls)
+    if (before && !answer.text.trim()) return refuse(L('Previous reply restored.','Przywrócono odpowiedź.'))
+    if (before) forgetImages(before.nodes)
+    before = undefined
+    setBusy(false)
+    const cut = timings ? summarize(timings, finish) : ''
+    if (answer.looped) status.textContent = L('Repetition stopped.','Przerwano powtórzenia.')
+    else if (halted) status.textContent = L('Stopped.','Zatrzymano.')
+    else status.textContent = !calls.length ? cut : parent ? L('This version cannot call tools.','Pominięto narzędzie w tej wersji.') : L('Tool limit','Limit narzędzi')
+  } catch (error) {
+    if (!parent || error.name === 'RuntimeError') return failed(error)
+    answer.versions.pop()
+    cancelAnimationFrame(answer.frame)
+    swapBranch(answer,parent)
+    setBusy(false)
+    status.textContent = firstLine(error)
+  }
+}
+
 function full() {
-  ended('Stopped: the tool results are too long for the model. Ask a narrower question.')
+  ended(L('Tool results too long.','Za długie wyniki narzędzi.'))
 }
 
 function failed(error) {
-  if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? 'Stopped.' : `The model stopped: ${firstLine(error)}.`)
+  if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? L('Stopped.','Zatrzymano.') : firstLine(error))
   cancelAnimationFrame(answer?.frame)
   if (before) takeBack()
   if (answer?.writing) {
@@ -617,31 +1018,33 @@ function failed(error) {
     render()
   }
   setBusy(false)
-  fail('The model stopped working.', `You can still read and copy the answers above. A reload clears them and starts the model again. Reason: ${firstLine(error)}.`, 'Reload the page', reload)
+  fail(L('The model stopped working.','Model przestał działać.'), L('Copy what you need: a reload clears the chat. ','Skopiuj, co potrzebne: odświeżenie usunie rozmowę. ')+firstLine(error), L('Reload','Odśwież'),reload)
 }
 
 async function change(target, mmprojUrl) {
   const previous = running, previousReader = seeing() ? MMPROJ : undefined
   progress.value = 0
   progress.hidden = false
-  status.textContent = `Downloading ${target.name}${mmprojUrl ? ' and its image reader' : ''}`
+  status.textContent = target.name
   if (left(mmprojUrl ? [target, READER] : [target])) await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal }).catch(error => {
     controller.abort()
     throw error
   })
   controller.signal.throwIfAborted()
   progress.removeAttribute('value')
-  status.textContent = `Loading ${target.name}${mmprojUrl ? ' with its image reader' : ''}. Stop works again after this.`
+  status.textContent = L('Loading ','Wczytuję ')+target.name
   running = undefined
   await loadModel(target, mmprojUrl).catch(async error => {
-    if (previous) await loadModel(previous, previousReader)
+    if (previous) await loadModel(previous, previousReader, new AbortController().signal)
+    controller.signal.throwIfAborted()
     throw new Error(firstLine(error))
   })
   controller.signal.throwIfAborted()
   await survey()
+  paint(model.bytes-left([model]))
   progress.hidden = true
   show('', '')
-  status.textContent = 'Reading your message'
+  status.textContent = L('Reading…','Czytam…')
 }
 
 async function begin(text, image) {
@@ -649,7 +1052,7 @@ async function begin(text, image) {
     const eyes = turns.some(turn => turn.image), target = eyes ? SMALL : model
     if (running !== target || eyes && !seeing()) {
       const free = await room(), need = left(eyes ? [SMALL, READER] : [target])
-      if (need > free) return refuse(`Not enough storage: ${eyes ? 'images need' : `${target.name} needs`} ${size(need)} more, this page can use ${size(free)}.`)
+      if (need > free) return refuse(L('Free up ','Zwolnij ')+size(need-free))
       await change(target, eyes ? MMPROJ : undefined)
     }
     await add(image ? { role: 'user', content: [{ type: 'image', data: await image.arrayBuffer() }, { type: 'text', text: neutral(text) }] } : { role: 'user', content: neutral(text) })
@@ -663,40 +1066,44 @@ function submit() {
   if (busy) return stop()
   const text = input.value.trim(), image = attachedImage
   if (!text && !image) return
+  if (editing && editing === turns.at(-1)) {
+    before = { nodes:extract(), turn:turns.pop() }
+  }
+  editing = undefined
   input.value = ''
   setAttached()
   post(text, image)
 }
 
 function post(text, image) {
+  $('fork').hidePopover()
   halted = false
   rounds = 0
   controller = new AbortController()
   const question = el('p', text, 'question')
-  if (image) question.prepend(Object.assign(document.createElement('img'), { src: URL.createObjectURL(image), alt: 'Your image' }))
+  if (image) {
+    question.prepend(Object.assign(el('img'), { src:URL.createObjectURL(image), alt: L('Your image','Twój obraz') }))
+  }
   setBusy(true)
-  show('', '')
-  log.querySelector('.again')?.remove()
+  if (ready) collapse(true)
   log.append(question)
-  stuck = true
+  stuck = ready
   byHand = false
   follow()
-  turns.push({ text, image, question, at: transcript.length, messages: [], tokens: 0 })
-  transcript.push(`## You\n\n${[image && '(an image)', text].filter(Boolean).join('\n\n')}`)
+  turns.push({ text, image, question, messages: [], tokens: 0 })
+
   if (!ready) return
-  status.textContent = 'Reading your message'
+  status.textContent = L('Reading…','Czytam…')
   begin(text, image)
 }
 
 function downloaded({ loaded, total }) {
   const downloading = loaded < total
   progress.value = loaded / (total || 1)
-  if (!downloading) show('', '')
-  else total > 1e9 ? show((loaded / 1e9).toFixed(2), `of ${(total / 1e9).toFixed(2)} GB`) : show(Math.round(loaded / 1e6), `of ${size(total)}`)
-  if (ready) return
+  if (ready) return show(mb(loaded), '/ '+mb(total)+' MB')
   if (!downloading) load.disabled = true
-  if (loaded - onDevice > 1e6 || loaded < onDevice || !downloading) paint(loaded)
-  status.textContent = downloading ? `Downloading ${model.name}. Keep this tab open.` : `Starting ${model.name}`
+  if (!downloading || performance.now()-painted>240) { paint(loaded); painted=performance.now() }
+  status.textContent = downloading ? L('Downloading. Keep this tab open.','Pobieram. Nie zamykaj tej karty.')+(busy ? L(' The answer comes next.',' Potem odpowiem.') : '') : L('Loading ','Wczytuję ')+model.name
 }
 
 async function survey() {
@@ -706,7 +1113,7 @@ async function survey() {
     const partial = await wllama.cacheManager.readMetadata(`__partial__${file.name}`)
     return { ...file, url: partial?.originalURL, size: partial?.contiguous ?? file.size }
   }))
-  remove.disabled = !stored.length
+  remove.disabled = busy || !stored.length
 }
 
 async function room() {
@@ -716,67 +1123,76 @@ async function room() {
   return quota - usage
 }
 
-async function loadModel(target, mmprojUrl) {
+async function loadModel(target, mmprojUrl, signal = (ready ? controller : loading)?.signal) {
   engine.default = engine.wasm ??= await verified(engineFile())
+  signal?.throwIfAborted()
+  await wllama.exit()
+  const cached = !mmprojUrl && stored.find(f=>f.url===target.url && f.metadata.originalSize===target.bytes && f.size===target.bytes)
+  const files = cached ? [await wllama.cacheManager.open(cached.name)] :
+    await (await wllama.modelManager.getModelOrDownload({url:target.url, mmprojUrl},{progressCallback:downloaded,signal})).open()
+  signal?.throwIfAborted()
   const options = {
-    n_ctx: CONTEXT, n_parallel: 1, ...(!gpu && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: CHAT_TEMPLATE, log_level: LogLevel.WARN, progressCallback: downloaded, signal: loading?.signal,
+    n_ctx: CONTEXT, n_parallel: 1, ...(!gpu && { n_gpu_layers: 0 }), kv_unified: false, image_max_tokens: IMAGE_TOKENS, chat_template: await template(files[0]), log_level: LogLevel.WARN
   }
-  const file = !mmprojUrl && stored.find(({ metadata, size }) => metadata.originalURL === target.url && metadata.originalSize === size)
-  const load = async more => {
+  await wllama.loadModel(files, options).catch(async error => {
+    if (gpu || !crossOriginIsolated || target === LARGE || signal?.aborted) throw error
     await wllama.exit()
-    if (file) await wllama.loadModel([await wllama.cacheManager.open(file.name)], { ...options, ...more })
-    else await wllama.loadModelFromUrl({ url: target.url, mmprojUrl }, { ...options, ...more })
-  }
-  await load().catch(error => {
-    if (gpu || !crossOriginIsolated || target === LARGE || loading?.signal.aborted) throw error
-    return load({ n_threads: 1 })
+    return wllama.loadModel(files, { ...options,n_threads:1 })
   })
   running = target
+  session()
 }
 
 async function start() {
   scene('loading')
+  paint()
   remove.disabled = swap.disabled = true
   progress.removeAttribute('value')
   alert.hidden = true
   progress.hidden = false
-  status.textContent = `Starting ${model.name}`
+  status.textContent = L('Loading ','Wczytuję ')+model.name
   try {
     await loadModel(model)
     await survey()
   } catch (error) {
-    const whole = onDevice === model.bytes, stopping = loading?.signal.aborted
+    const stopping = loading?.signal.aborted
     loading?.abort()
+    loading = undefined
     scene('first')
     await survey().catch(() => {})
     offer()
     if (busy) refuse('')
     swap.disabled = false
     if (stopping) return stopped()
-    if (model === LARGE && whole) return fail(`${model.name} did not start.`, `This device may not have enough free memory for it. ${SMALL.name} needs about half as much. Reason: ${firstLine(error)}.`, `Use ${label(SMALL)}`, () => { choose(SMALL); download() })
-    return fail('The model did not load.', `The page still works and nothing you wrote is lost. Reason: ${firstLine(error)}.`, 'Try again', () => download())
+    if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),L('The device may be short of memory. ','Urządzenie może mieć za mało pamięci. ')+firstLine(error),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
+    return fail(L('Load failed.','Błąd wczytywania.'),firstLine(error),L('Retry','Ponów'),download)
   }
+  loading = undefined
+  load.disabled = true
   ready = true
   offer()
   progress.hidden = true
   show('', '')
   scene('ready')
+  fold.hidden = false
+  collapse(true)
+  paint()
   swap.disabled = attach.disabled = false
   if (document.activeElement === document.body) input.focus()
-  const threads = wllama.isMultithread() ? `${wllama.getNumThreads()} threads` : 'one thread'
-  status.textContent = gpu ? `${model.name} is ready on this device.` : `${model.name} is ready on the processor (${threads}).`
+  status.textContent = readyText()
   if (!busy) return
+  stuck = true
   setBusy(true)
-  status.textContent = 'Reading your message'
+  status.textContent = L('Reading…','Czytam…')
   begin(turns[0].text, turns[0].image)
 }
 
-const describe = () => stored.length ? 'Part of the download is stored on this device.' : ''
 
 function stopped() {
   progress.hidden = true
   show('', '')
-  status.textContent = `Download stopped. ${describe()}`
+  scroll.scrollTop = 0
+  status.textContent = L('Download stopped.','Pobieranie przerwane.')
   load.disabled = false
 }
 
@@ -789,19 +1205,21 @@ function choose(next) {
 }
 
 async function download() {
-  load.disabled = true
+  load.disabled = swap.disabled = true
   try {
-    const free = await room(), need = left([model])
+    free = await room()
+    const need = left([model])
     if (need > free) {
+      offer()
       const small = model === LARGE && left([SMALL]) <= free
-      return fail('Not enough storage.', `${model.name} needs ${size(need)} but this page can use ${size(free)}. ${small ? `${SMALL.name} fits.` : 'Free some space, then check again.'}`, small ? `Use ${label(SMALL)}` : 'Check again', () => { if (small) choose(SMALL); download() })
+      return fail(L('Not enough space','Za mało miejsca'),L('Free up ','Zwolnij na dysku ')+size(need-free)+(small?L(' or take the smaller model.',' albo weź mniejszy model.'):'.'),small?label(SMALL):L('Retry','Ponów'),()=>{if(small) choose(SMALL); download()})
     }
   } catch (error) {
-    return fail('The page could not check the free storage.', `Nothing was downloaded. Reason: ${firstLine(error)}.`, 'Check again', download)
+    return fail(L('Storage error','Błąd pamięci'),firstLine(error),L('Retry','Ponów'), download)
   }
   alert.hidden = true
   loading = new AbortController()
-  load.textContent = 'Cancel'
+  load.textContent = L('Cancel','Anuluj')
   load.disabled = onDevice === model.bytes
   start()
   if (input.value.trim()) submit()
@@ -835,93 +1253,97 @@ function takeDraft() {
 async function boot() {
   let module
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
-  if (missing) return fail('This browser cannot run the model.', `Its WebAssembly has no ${missing}. A current Chrome, Edge or Firefox has it.`, ...elsewhere)
+  if (missing) return fail(L('Try another browser.','Użyj innej przeglądarki.'),'WebAssembly: '+missing,...elsewhere)
   gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
   if (!gpu && await askForThreads()) return reload()
   takeDraft()
+  free = await navigator.storage?.estimate?.().then(d=>d.quota-d.usage).catch(()=>{})
+  if(small()) model=SMALL
+  offer()
   try {
     module = await import(await verified(WLLAMA))
     LogLevel = module.LogLevel
   } catch (error) {
-    return fail('The engine did not load.', `The page needs it to run the model. Nothing large was downloaded. Reason: ${firstLine(error)}.`, 'Try again', reload)
+    return fail(L('The engine did not load.','Silnik się nie wczytał.'),L('Check your connection.','Sprawdź połączenie z internetem.'),L('Retry','Ponów'),reload)
   }
   try {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
     await survey()
   } catch (error) {
-    return fail('This window has no storage.', `The model needs a place on this device. Open the page in a window that is not private. Reason: ${firstLine(error)}.`, ...elsewhere)
+    return fail(L('No storage. Leave private mode.','Brak pamięci. Wyłącz tryb prywatny.'),firstLine(error),...elsewhere)
   }
-  if (!gpu) $('slow').textContent = ' This browser runs the model on the processor, so answers will come slowly.'
-  if (engineFile() === COMPAT) $('engine').textContent = '3.4 MB'
-  const strong = gpu || crossOriginIsolated
-  swap.hidden = !strong
-  if (!strong || choice === SMALL.name || !choice && (small() || left([LARGE]) && !left([SMALL]))) model = SMALL
+
+  if (engineFile() === COMPAT) $('engine').textContent = L('3.4 MB','3,4 MB')
+  swap.hidden = !gpu && !crossOriginIsolated
+  model = swap.hidden || choice === SMALL.name || !choice && (small() || left([LARGE]) && !left([SMALL])) ? SMALL : LARGE
   offer()
   if (!left([model])) return start()
-  status.textContent = describe()
+  status.textContent = slowText()
   load.disabled = swap.disabled = false
 }
 
-$('composer').addEventListener('submit', e => {
+input.oninput = () => { if (!input.value && editing) edit() }
+$('composer').onsubmit = e => {
   e.preventDefault()
   if (e.submitter !== load) return submit()
   if (document.body.dataset.scene === 'first') return download()
-  status.textContent = 'Stopping the download'
+  status.textContent = L('Stopping…','Zatrzymuję…')
   loading.abort()
-})
-load.addEventListener('click', e => { if (e.detail > 1) e.preventDefault() })
+}
+load.onclick = e => { if (e.detail > 1) e.preventDefault() }
 for (const button of [load, remove, clear]) button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault() })
-input.addEventListener('keydown', e => {
+input.onkeydown = e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
   e.preventDefault()
-  if (busy) return
+  if (busy || e.repeat || !input.value.trim() && !attachedImage) return
   if (!alert.hidden) alert.lastChild.focus()
-  else if (document.body.dataset.scene === 'first') load.focus()
+  else if (document.body.dataset.scene === 'first') load.click()
   else submit()
-})
-addEventListener('keydown', e => { if (e.key === 'Escape' && busy && ready && !document.querySelector(':popover-open')) stop() })
-input.addEventListener('paste', e => {
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) { if (busy && ready) stop(); else if (loading) load.click() } })
+input.onpaste = e => {
   const file = [...e.clipboardData.files].find(file => file.type.startsWith('image/'))
   if (!file) return
   e.preventDefault()
   attachImage(file)
-})
+}
 addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() })
 addEventListener('drop', e => {
   if (!e.dataTransfer.types.includes('Files')) return
   e.preventDefault()
   if (e.dataTransfer.files.length > 1) {
-    status.textContent = 'Attach one image at a time.'
+    status.textContent = L('One image at a time.','Tylko jeden obraz.')
     return
   }
   attachImage(e.dataTransfer.files[0])
 })
-attach.addEventListener('click', () => picker.click())
-picker.addEventListener('change', () => {
+attach.onclick = () => picker.click()
+picker.onchange = () => {
   sheet.hidePopover()
   attachImage(picker.files[0])
   picker.value = ''
-})
-detach.addEventListener('click', () => {
+}
+detach.onclick = () => {
   setAttached()
   input.focus()
-})
-$('ideas').addEventListener('click', ({ target }) => {
+}
+$('ideas').onclick = ({ target }) => {
   const prompt = target.closest('button')?.textContent
   if (!prompt) return
   const example = [...$('ideas').children].some(button => button.textContent === input.value)
   if (example) input.value = ''
   input.setRangeText(input.value ? '\n\n' + prompt : prompt, input.value.length, input.value.length, 'end')
   input.focus()
-})
-swap.addEventListener('click', () => {
+}
+swap.onclick = () => {
   sheet.hidePopover()
+  if (!ready && wllama) { alert.hidden = true; load.disabled = false }
   choose(model === LARGE ? SMALL : LARGE)
   if (!ready) return
-  if (attachedImage || turns.some(turn => turn.image)) status.textContent = `${SMALL.name} reads images, so it answers here. ${model.name} answers from the next chat.`
-  else status.textContent = `Your next message goes to ${model.name}.${left([model]) ? ` It downloads ${size(left([model]))} first.` : ''}`
-})
+  collapse(true)
+  status.textContent = (attachedImage || turns.some(t=>t.image) ? L('Next chat: ','Nowy czat: ') : L('Next message: ','Kolejna wiadomość: '))+model.name+(left([model])?' + '+size(left([model])):'')
+}
 async function forget() {
   sheet.hidePopover()
   remove.disabled = swap.disabled = load.disabled = input.disabled = send.disabled = attach.disabled = clear.disabled = true
@@ -929,33 +1351,34 @@ async function forget() {
     await wllama.exit()
     await wllama.cacheManager.clear()
   } catch (error) {
-    return fail('The model was not removed.', `It is still on this device. Reason: ${firstLine(error)}.`, 'Try again', forget)
+    return fail(L('Removal failed.','Błąd usuwania.'),firstLine(error),L('Retry','Ponów'),forget)
   }
   reload()
 }
-remove.addEventListener('click', ({ detail }) => {
+remove.onclick = ({ detail }) => {
   if (detail > 1) return
   if (sure) return forget()
   sure = true
-  remove.textContent = ready ? `Remove ${size(stored.reduce((sum, file) => sum + file.size, 0))} and this chat?` : 'Remove the stored files?'
-})
-save.addEventListener('click', () => {
+  remove.textContent = L('Delete chat & files? ','Usunąć czat i pliki? ')+size(stored.reduce((sum,f)=>sum+f.size,0))
+}
+save.onclick = () => {
   sheet.hidePopover()
   const link = el('a')
+  const transcript = turns.flatMap(t => ['## '+L('You','Ty')+'\n\n'+(t.image?'[PNG]\n':'')+t.text,...t.messages.filter(m=>m.author && m.content).map(m=>'## '+m.author+'\n\n'+m.content.replaceAll('<\u2060|','<|'))])
   link.href = URL.createObjectURL(new Blob([`${transcript.join('\n\n')}\n`], { type: 'text/markdown' }))
   link.download = `chat-${new Date().toISOString().slice(0, 10)}.md`
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
-})
-clear.addEventListener('click', ({ detail }) => {
+}
+clear.onclick = ({ detail }) => {
   if (detail > 1) return
   if (clear.textContent === CLEAR) {
-    clear.textContent = 'Clear this chat?'
+    clear.textContent = L('Clear this chat?','Usunąć rozmowę?')
     return
   }
   sheet.hidePopover()
+  edit()
   turns = []
-  transcript = []
   input.value = ''
   setAttached()
   forgetImages(log)
@@ -966,104 +1389,73 @@ clear.addEventListener('click', ({ detail }) => {
   clear.disabled = save.disabled = facts.hidden = true
   answer = undefined
   status.textContent = ''
+  before = undefined
   input.focus()
-})
+}
 const main = document.querySelector('main')
-sheet.addEventListener('beforetoggle', ({ newState }) => {
+sheet.onbeforetoggle = ({ newState }) => {
   if (newState !== 'closed') return
   main.inert = false
   sure = false
   remove.textContent = REMOVE
   clear.textContent = CLEAR
-})
-sheet.addEventListener('toggle', ({ newState }) => {
+}
+sheet.ontoggle = ({ newState }) => {
   main.inert = newState === 'open'
-  const { activeElement } = document
-  if (newState === 'closed' && (activeElement === document.body || activeElement.closest('.sheet'))) input.focus()
-})
-theme.addEventListener('click', () => {
-  chosen = dark() ? 'light' : 'dark'
+  if (newState === 'closed' && document.activeElement === document.body) input.focus()
+}
+theme.onclick = () => {
+  root.style.colorScheme = dark() ? 'light' : 'dark'
   dress()
   try {
-    localStorage['llm:theme'] = chosen
+    localStorage['llm:theme'] = root.style.colorScheme
   } catch {}
-})
-system.addEventListener('change', dress)
+}
+system.onchange = dress
 
 $('tools').addEventListener('click', () => import('./mcp.js').then(module => {
   mcp = module
   mcp.panel($('tools'))
 }, error => {
   sheet.hidePopover()
-  status.textContent = `The tools did not load: ${firstLine(error)}. Reload the page.`
+  status.textContent = L('Reload for tools. ','Odśwież narzędzia. ')+firstLine(error)
 }), { once: true })
 
-dress()
-paint()
+const title = document.title
+function translate() {
+  lang.lang = L('pl','en')
+  lang.ariaLabel = L('PL Polski','EN English')
+  if (root.lang === lang.lang) {
+    for (const n of document.querySelectorAll('[data-pl]')) {
+      const was = n.firstChild.data
+      n.firstChild.data = n.dataset.pl
+      n.dataset.pl = was
+    }
+  }
+  root.lang = L('en','pl')
+  document.title = L(title,'llm.wasm | Czat w przeglądarce')
+  input.placeholder = input.ariaLabel = L('Ask a question','Zadaj pytanie')
+  sheet.ariaLabel = L('Options','Opcje')
+  $('composer').ariaLabel = L('Chat','Czat')
+  log.ariaLabel = L('Conversation','Rozmowa')
+  preview.alt = L('Image to send','Obraz')
+  progress.ariaLabel = L('Model download','Pobieranie')
+  $('engine').textContent = $('engine').textContent.replace(/[.,]/,pl?',':'.')
+  CLEAR = clear.textContent
+  REMOVE = remove.textContent
+  dress()
+  offer()
+}
+lang.onclick = () => {
+  pl = !pl
+  try { localStorage['llm:lang'] = L('en','pl') } catch {}
+  if (!alert.hidden) return reload()
+  translate()
+  if (wllama) status.textContent = ready ? readyText() : slowText()
+  if (attachedImage) setAttached(attachedImage)
+}
+translate()
 boot()
 </script>
-</head>
-<body data-scene="first">
-<header>
-  <h1>llm.wasm</h1>
-  <button id="theme">Dark theme</button>
-</header>
-<main>
-  <div id="scroll" tabindex="0">
-    <div id="intro">
-      <h2>Chat with a model on your device</h2>
-      <p>Messages stay in this tab unless you connect a tool server. A model this small makes mistakes.<span id="slow"></span></p>
-      <div id="ideas" role="group" aria-label="Example prompts">
-        <button type="button">Explain how a solar panel works in three sentences.</button>
-        <button type="button">Draft a short email to reschedule a meeting from Tuesday to Thursday.</button>
-        <button type="button">Make a checklist for preparing a two-day trip.</button>
-      </div>
-      <div id="more">
-        <details>
-          <summary>What is downloaded</summary>
-          <table>
-            <tr><th scope="row">Model<small id="name">Qwen3.5-4B, from Hugging Face</small></th><td id="size">2.58 GB</td></tr>
-            <tr><th scope="row">Engine<small>wllama 4.1.0, from jsDelivr</small></th><td id="engine">2.3 MB</td></tr>
-            <tr><th scope="row">Image reader<small>Qwen3.5-2B, only when you send the first image</small></th><td id="reader">1.88 GB</td></tr>
-          </table>
-          <p>The files stay in this browser until you remove them or the browser does. The chat ends when you close the tab, unless you save it as a file.</p>
-        </details>
-        <a href="https://github.com/NetBr3ak/llm.wasm">Source code</a>
-      </div>
-    </div>
-    <div id="log" role="log" aria-label="Conversation"></div>
-    <figure>
-      <svg id="file" role="img" aria-label="The Qwen3.5-4B model file as blocks, each the size of one of its parts. Filled blocks are downloaded."><path id="missing"/><path id="here"/></svg>
-    </figure>
-  </div>
-  <section id="slab" aria-label="Chat">
-    <button id="latest" hidden>Latest reply</button>
-    <div id="alert" role="alert" hidden></div>
-    <div id="state">
-      <p id="figure"><b id="number"></b><span id="unit"></span></p>
-      <p id="status" role="status">Checking browser support…</p>
-    </div>
-    <form id="composer" aria-label="Message">
-      <div id="attachment" hidden><img id="preview" alt="Image to send"><span id="vision"></span><button type="button" id="detach">Remove image</button></div>
-      <textarea id="input" aria-label="Message" rows="1" placeholder="Ask a question"></textarea>
-      <button type="button" id="options" popovertarget="sheet">Options</button>
-      <button id="load" disabled>Download Qwen3.5-4B, 2.58&nbsp;GB</button>
-      <button type="submit" id="send">Send</button>
-    </form>
-    <progress id="progress" max="1" value="0" hidden aria-label="Model download"></progress>
-  </section>
-</main>
-<div id="sheet" class="sheet" popover role="dialog" aria-label="Options">
-  <p id="facts" hidden></p>
-  <label>Think first <input type="checkbox" id="think"></label>
-  <button id="attach" disabled>Add an image</button>
-  <button id="tools">Tools</button>
-  <button id="save" disabled>Save this chat as a file</button>
-  <button id="clear" aria-live="polite" disabled>New chat</button>
-  <button id="swap" disabled>Switch to Qwen3.5-2B, 1.21&nbsp;GB</button>
-  <button id="remove" aria-live="polite" disabled>Remove the downloaded model</button>
-  <button popovertarget="sheet" popovertargetaction="hide">Close</button>
-</div>
-<input type="file" id="picker" accept="image/*" hidden>
 </body>
 </html>

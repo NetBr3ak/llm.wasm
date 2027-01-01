@@ -12,22 +12,30 @@ export const SMALL_PARTS = model(10970112, 417177600, 24,
   [2367488, 7077888, 7077888, 7077888, 7254656, 2883584],
   [599040, 2359296, 4719616, 589824, 7077888, 7077888, 7086080],
   [EARLY_SMALL, EARLY_SMALL, EARLY_SMALL])
-export const WIDTH = 480, PITCH = 24
-const GAP = 2
 
-export function lines(rows, loaded, parts = PARTS) {
-  const line = Math.ceil(parts.reduce((sum, part) => sum + part) / rows)
-  const paths = { here: '', missing: '' }
-  let at = 0
-  for (const part of parts) {
-    const end = at + part
-    while (at < end) {
-      const row = Math.floor(at / line)
-      const stop = Math.min(end, (row + 1) * line, at < loaded ? loaded : end)
-      const x = (at - row * line) / line * WIDTH, full = (stop - at) / line * WIDTH, width = full - (stop === end ? Math.min(GAP, full / 2) : 0)
-      paths[at < loaded ? 'here' : 'missing'] += `M${x.toFixed(1)} ${row * PITCH}h${width.toFixed(1)}v${stop + line <= end ? PITCH : PITCH - GAP}H${x.toFixed(1)}z`
-      at = stop
+export function stack(parts, loaded, flat = false) {
+  let top = 0, at = 0
+  const paths = ['', '']
+  for (let i = 0; i < parts.length;) {
+    const row = parts.slice(i, i + (i < 2 ? 1 : (i - 2) % 25 === 18 ? 7 : 6))
+    const total = row.reduce((a, b) => a + b)
+    const height = total / 12e6
+    let x = 0
+    for (const n of row) {
+      const w = 200 * n / total
+      const end = x + w
+      const split = x + w * Math.max(0, Math.min(1, (loaded - at) / n))
+      at += n
+      while (x < end) {
+        const filled = x < split
+        const next = Math.min(end, x < 100 ? 100 : end, filled ? split : end)
+        const y = t => flat ? top : top + (t < 100 ? t : 200 - t) / 2
+        paths[+filled] += `M${x.toFixed(2)} ${y(x).toFixed(2)}L${next.toFixed(2)} ${y(next).toFixed(2)}v${height.toFixed(2)}L${x.toFixed(2)} ${(y(x)+height).toFixed(2)}Z`
+        x = next
+      }
     }
+    top += height
+    i += row.length
   }
   return paths
 }
