@@ -4,14 +4,15 @@ Chat with a language model in a browser tab. The model, Qwen3.5-4B, runs on your
 
 **[Open llm.wasm](https://netbr3ak.github.io/llm.wasm/)**. Before the first chat, the page downloads the model: 2.58 GB, or 1.21 GB for the smaller Qwen3.5-2B on a phone.
 
-![The first screen: the headline Chat with a model on your device, three example questions, the message field with the button Download Qwen3.5-4B, 2.58 GB, and the model file drawn to scale](og.png)
+![Talk to a file. The 2B and 4B model files drawn side by side to scale](og.png)
 
 The project shows what a small model can do on a web page, with nothing to install. You can:
 
 - ask a question, and stop the answer with Stop or Escape,
+- pick a word in a finished reply and try a different continuation. For keyboard control, press Change a word. Use Left and Right to move, Enter to see alternatives and Escape to close them. The model ranks alternatives on demand by reading the prefix again,
 - add an image and ask about it,
 - turn on Think first: the model reasons before it answers, which takes longer,
-- switch between the two models, ask again for another answer, and save the chat as a file,
+- switch between the two models, retry or edit the last question and save the visible conversation as a file,
 - connect a tool server over MCP (Model Context Protocol), so that the model can look things up.
 
 Your messages stay in the tab unless you connect a tool server. That server receives what the model sends it, which can include parts of the chat.
@@ -21,7 +22,7 @@ Your messages stay in the tab unless you connect a tool server. That server rece
 | What | Needed |
 |---|---|
 | Browser | A current Chrome, Edge, Firefox or Safari. Tested on 30 December 2026 in Chromium, Firefox and WebKit on a Mac, not on a phone. In Safari, on iOS and in some versions of Firefox the model runs on the processor. The page says when a browser lacks a feature it needs. |
-| Storage | 2.58 GB that the browser lets the page use for Qwen3.5-4B, or 1.21 GB for Qwen3.5-2B. Images are read by Qwen3.5-2B, so the first image adds up to 1.88 GB. A private window can refuse this. To free the space, choose Options, then Remove the downloaded model. |
+| Storage | 2.58 GB that the browser lets the page use for Qwen3.5-4B, or 1.21 GB for Qwen3.5-2B. Images are read by Qwen3.5-2B, so the first image adds up to 1.88 GB. A private window can refuse this. To free the space, choose Options, then Delete files. |
 | Graphics | Optional. The page uses the graphics chip through WebGPU where the browser supports it. Otherwise the model runs on several processor threads, and answers come more slowly. |
 | Memory | The minimum was not measured. The browser measurements below come from a computer with 8 GB. |
 
@@ -54,7 +55,7 @@ npm start
 
 Copyright 2026 Szymon Jędryczko. The code in this repository is licensed under the [Apache License 2.0](LICENSE).
 
-`template.jinja` is the chat template of Qwen3.5 (Alibaba Cloud, Apache License 2.0) with one change: every answer keeps its thinking block. The [design record](docs/design-and-measurements.md#how-it-works) says why.
+`template.jinja` is the chat template of Qwen3.5 (Alibaba Cloud, Apache License 2.0) adapted to keep thinking blocks for prompt caching. The [design record](docs/design-and-measurements.md#how-it-works) says why.
 
 The browser downloads the engine and the models from their publishers, under their own licences:
 

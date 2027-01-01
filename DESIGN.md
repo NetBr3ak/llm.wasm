@@ -1,0 +1,13 @@
+# A file you can talk to
+
+The smaller 2B file stands on the left and the larger 4B file on the right. The download button names the selection. Their sides share a scale of 12 MB per vertical drawing unit. The front corner folds each row halfway across its byte range. The top plane carries the model name. Its area carries no data. Select either drawing, write a message and press Enter. The download fills the faces in lime. When loading finishes, the same parts unfold across a 32 px strip. Press the strip to compare files again.
+
+Use the forest ground `oklch(.298 .062 159)` in dark mode and lime paper `oklch(.98 .028 122)` in light mode. Lime `#cff367` marks the main action, stored bytes and the session footer. A fuchsia `#d72f92` underline, high contrast fill and pressed state distinguish a chosen branch. A radio mark identifies the chosen model. Keep focus rings visible. Only floating panels cast shadows.
+
+Set the display, controls and measurements in system monospace. Use the platform reading face for prose and answers. The main working width is 72 rem. A reply is at most 46 rem wide. Below 40 rem and on portrait tablets up to 64 rem the drawings sit together under the title. Below 36 rem the input gets a line of its own. The pane above the composer scrolls independently. At short heights the composer takes priority over examples and the footer.
+
+The footer reports the running model or initial choice, file size, browser storage and current or last measured rate. Keep estimates separate from memory requirements. The browser controls its own quota.
+
+A half-filled SVG circle switches the theme immediately. The system sets the initial theme and controls motion throughout. Buttons shrink to 97% while pressed. The fold and the question below it move together for 240 ms. The diagram reopens in 320 ms. Both use cubic-bezier(.23,1,.32,1). Options opens immediately, above the composer on phones. Reduced motion skips the press effect, transitions and one-time hint. Text follows the stream. Never simulate typing or download progress.
+
+The first finished reply shows dotted underlines for 1.8 seconds. Keep replies readable as prose. A pointer can select a word directly. Change a word activates keyboard controls and focuses the first piece. Left and Right move between pieces. Enter or Space requests alternatives. Anchor the list below or above the selection, with a heading that includes the word. Escape closes it. A chosen piece stays marked in its new version. Switching versions restores the conversation that followed each one. The language switch is available on an empty chat, including after the model has loaded.
