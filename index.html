@@ -3,18 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>llm.wasm: a language model in a browser tab</title>
-<meta name="description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
-<link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/">
+<title data-pl="Czat AI w przeglądarce, bez serwera | llm.wasm">Run an LLM in your browser, no server | llm.wasm</title>
+<meta name="description" content="Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0." data-pl="Rozmawiaj z modelem Qwen3.5 w karcie przeglądarki. Działa na Twoim urządzeniu po jednym pobraniu 1,21 lub 2,58 GB. Otwarty kod, Apache 2.0.">
+<link rel="canonical" href="https://netbr3ak.github.io/llm.wasm/" data-pl="https://netbr3ak.github.io/llm.wasm/pl/">
+<link rel="alternate" hreflang="en" href="https://netbr3ak.github.io/llm.wasm/">
+<link rel="alternate" hreflang="pl" href="https://netbr3ak.github.io/llm.wasm/pl/">
+<link rel="alternate" hreflang="x-default" href="https://netbr3ak.github.io/llm.wasm/">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/">
-<meta property="og:title" content="llm.wasm: a language model in a browser tab">
-<meta property="og:description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
+<meta property="og:site_name" content="llm.wasm">
+<meta property="og:locale" content="en_US" data-pl="pl_PL">
+<meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/" data-pl="https://netbr3ak.github.io/llm.wasm/pl/">
+<meta property="og:title" content="Run an LLM in your browser, no server | llm.wasm" data-pl="Czat AI w przeglądarce, bez serwera | llm.wasm">
+<meta property="og:description" content="Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0." data-pl="Rozmawiaj z modelem Qwen3.5 w karcie przeglądarki. Działa na Twoim urządzeniu po jednym pobraniu 1,21 lub 2,58 GB. Otwarty kod, Apache 2.0.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","description":"Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"en"}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
-<script>try{document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
+<script>try{if(document.documentElement.lang=='en'&&localStorage['llm:lang']=='pl')location.replace('pl/');document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
 :root {
   --slab: light-dark(#f4fbe7, #093724);
@@ -196,7 +201,7 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 <header>
   <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z"/></svg>llm.wasm</h1>
   <label data-pl="Ruch">Motion<input type="checkbox" id="motion" checked></label>
-  <button id="lang" data-pl="EN">PL</button>
+  <a id="lang" href="pl/" hreflang="pl" lang="pl" aria-label="PL Polski">PL</a>
   <button id="theme"></button>
 </header>
 <main>
@@ -223,8 +228,7 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
         <summary data-pl="Co pobierasz">What you download</summary>
         <table>
           <tr><th><span id="name"></span><small>Hugging Face</small></th><td id="size"></td></tr>
-          <tr><th data-pl="Czas przy 100 Mb/s">Time at 100 Mb/s</th><td id="time"></td></tr>
-          <tr><th data-pl="Kompresja wag">Weight compression</th><td>Q4_0</td></tr>
+          <tr><th data-pl="Czas przy 100 Mbit/s">Time at 100 Mbit/s</th><td id="time"></td></tr>
           <tr><th><span data-pl="Silnik wllama 4.1.0">Engine, wllama 4.1.0</span><small>jsDelivr</small></th><td>2–3 MB</td></tr>
           <tr><th><span data-pl="Odczyt obrazów">Image reader</span><small data-pl="Do 2B, z pierwszym obrazem">For 2B, with the first image</small></th><td>668&nbsp;MB</td></tr>
         </table>
@@ -242,14 +246,14 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
     <div id="ideas">
       <button data-pl="Jak pszczoły znajdują drogę?">How do bees navigate?</button>
       <button data-pl="Napisz haiku.">Write a haiku.</button>
-      <button data-pl="Napisz mail o przełożeniu spotkania.">Write an email to move a meeting.</button>
+      <button data-pl="Napisz e-mail o przełożeniu spotkania.">Write an email to move a meeting.</button>
     </div>
     <form id="composer">
       <div id="attachment" hidden><img id="preview" alt=""><span id="vision"></span><button type="button" id="detach" data-pl="Usuń obraz">Remove image</button></div>
       <label for="input" data-pl="Wiadomość">Message<span data-pl=" (Enter pobiera model)"> (Enter downloads the model)</span></label>
       <textarea id="input" rows="1"></textarea>
       <button type="button" id="options" popovertarget="sheet" data-pl="Opcje">Options</button>
-      <button id="load" disabled>Download Qwen3.5-4B, 2.58&nbsp;GB</button>
+      <button id="load" disabled data-pl="Pobierz Qwen3.5-4B, 2,58 GB">Download Qwen3.5-4B, 2.58&nbsp;GB</button>
       <button id="send" data-pl="Wyślij">Send</button>
     </form>
   </div>
@@ -304,7 +308,7 @@ const FEATURES = {
 }
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}, swap = { disabled: true }
-let REMOVE,CLEAR
+const CLEAR = clear.textContent, REMOVE = remove.textContent
 let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, busy = false, ready = false, halted = false, rounds = 0
 let turns = [], selection = 0, before, editing
 
@@ -317,14 +321,12 @@ visualViewport.onresize = visualViewport.onscroll = () => {
 }
 const system = matchMedia('(prefers-color-scheme: dark)'), reduced = matchMedia('(prefers-reduced-motion)')
 const fold = $('fold'), lang = $('lang')
-let choice, still, hinted, pl = navigator.language.startsWith('pl')
+let choice, still, hinted
 try {
   choice = localStorage['llm:model']
   still = localStorage['llm:still']
-  pl = (localStorage['llm:lang'] ?? navigator.language).startsWith('pl')
 } catch {}
 const store = (key,value) => { try { localStorage['llm:'+key] = value } catch {} }
-const L = (en,polish) => pl ? polish : en
 const small = () => navigator.userAgentData?.mobile || /Mobi/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) < 8
 const dark = () => root.style.colorScheme ? root.style.colorScheme === 'dark' : system.matches
 
@@ -395,7 +397,7 @@ function offer() {
 
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 
-const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2).replace('.',pl?',':'.')}\u00a0GB`
+const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2).replace('.',L('.',','))}\u00a0GB`
 const label = file => left([file]) ? L('Download ','Pobierz ')+file.name.slice(-2)+', '+size(left([file])) : L('Load ','Wczytaj ')+file.name
 const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
@@ -420,8 +422,11 @@ function fail(title, text, label, act) {
   if (navigator.userActivation.hasBeenActive) alert.lastChild.focus()
 }
 
-const reload = () => {
+const keepDraft = () => {
   onpagehide = () => { try { sessionStorage['llm:draft'] = input.value } catch {} }
+}
+const reload = () => {
+  keepDraft()
   location.reload()
 }
 const elsewhere = [L('Copy URL','Kopiuj adres'), ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = L('Copied','Skopiowano') }, () => { target.textContent = location.href })]
@@ -690,7 +695,7 @@ function render() {
   thought.lastChild.textContent = reasoning.trim()
   if (text.trim() && !answer.folded) { answer.folded = true; thought.open = false }
   body.replaceChildren(...blocks(text))
-  if (a.speed) figure.textContent = a.speed.toFixed(1).replace('.',pl?',':'.')+L(' tokens/s',' tokena/s')
+  if (a.speed) figure.textContent = a.speed.toFixed(1).replace('.',L('.',','))+L(' tokens/s',' tokena/s')
   if (writing) {
     const line = body.querySelector(':scope > :last-child:not(hr)') ?? body
     const end = line.lastChild?.matches?.('ol, ul') ? [...line.querySelectorAll('li')].at(-1) : line
@@ -1275,8 +1280,9 @@ detach.onclick = () => {
 }
 $('ideas').onclick = ({ target }) => {
   if (target === $('ideas')) return
-  const prompt = target.textContent
-  const example = [...$('ideas').children].some(button => button.textContent === input.value)
+  const words = button => button.textContent.replaceAll('\u00a0',' ')
+  const prompt = words(target)
+  const example = [...$('ideas').children].some(button => words(button) === input.value)
   input.value = input.value && !example ? input.value+'\n\n'+prompt : prompt
   input.focus()
 }
@@ -1371,37 +1377,16 @@ tools.onclick = () => {
   })
 }
 
-const title = document.title
-function translate() {
-  lang.lang = L('pl','en')
-  lang.ariaLabel = L('PL Polski','EN English')
-  if (root.lang === lang.lang) {
-    for (const n of document.querySelectorAll('[data-pl]')) {
-      const was = n.firstChild.data
-      n.firstChild.data = n.dataset.pl
-      n.dataset.pl = was
-    }
-  }
-  root.lang = L('en','pl')
-  document.title = L(title,'llm.wasm: AI w Twojej przeglądarce')
-  sheet.ariaLabel = L('Options','Opcje')
-  $('composer').ariaLabel = L('Message','Wiadomość')
-  log.ariaLabel = L('Chat','Rozmowa')
-  preview.alt = L('Image to send','Obraz')
-  CLEAR = clear.textContent
-  REMOVE = remove.textContent
-  dress()
-  offer()
-}
+sheet.ariaLabel = L('Options','Opcje')
+$('composer').ariaLabel = L('Message','Wiadomość')
+log.ariaLabel = L('Chat','Rozmowa')
+preview.alt = L('Image to send','Obraz')
 lang.onclick = () => {
-  pl = !pl
-  store('lang',L('en','pl'))
-  if (!alert.hidden) return reload()
-  translate()
-  note()
-  if (attachedImage) setAttached(attachedImage)
+  store('lang',L('pl','en'))
+  keepDraft()
 }
-translate()
+dress()
+offer()
 boot()
 </script>
 </body>
