@@ -22,7 +22,7 @@ Precise, quiet, fast. The interface states facts (sizes, speeds, threads) in pla
 1. The answer is the hero: one column of still text. Both model files fill to scale, then the active model folds into a strip. Visitors can select a word and try a different continuation while keeping the original answer.
 2. Measure, do not claim: use live readings and file sizes. Label any assumed transfer rate.
 3. Weight is a feature: no framework, no web font, no image file, one esbuild pass and nothing else.
-4. The first sentence says what a person can do. The button names the size of the download; every file, its source and its size are one press away.
+4. The heading and the first sentence say what this is and what a person can do. The button names the size of the download; every file, its source and its size are one press away.
 5. Familiar chat affordances: Enter sends, Escape stops, the field keeps focus.
 
 ## Accessibility & Inclusion
