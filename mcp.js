@@ -69,7 +69,7 @@ export async function connect(url, signal) {
     const page = await rpc(server, 'tools/list', cursor === undefined ? {} : { cursor }, signal)
     server.tools.push(...page.tools)
     const size = JSON.stringify(functions(server.tools)).length
-    if (size > TOOLS_CHARS) throw new Error(L('Tool list too long. Limit: ','Za długa lista narzędzi. Limit: ')+TOOLS_CHARS)
+    if (size > TOOLS_CHARS) throw new Error(L('Tool list too long. Limit in characters: ','Za długa lista narzędzi. Limit znaków: ')+TOOLS_CHARS)
     if (!(cursor = page.nextCursor)) return server
     if (pages === PAGES) throw new Error(L('Too many pages of tools. Limit: ','Za dużo stron narzędzi. Limit: ')+PAGES)
   }
@@ -126,7 +126,7 @@ export function panel(button) {
   form.onbeforetoggle = e => {
     if (e.newState === 'open') {
       form.ariaLabel = L('MCP tools','Narzędzia MCP')
-      form.querySelector('label').textContent = L('MCP server address','Adres serwera MCP')+' (Streamable HTTP)'
+      form.querySelector('label').textContent = L('Tool server address','Adres serwera narzędzi')+' (MCP, Streamable HTTP)'
       form.querySelector('p').textContent = L('Only connect trusted servers. They can receive parts of your chat. CORS must allow this page. No login.','Łącz się tylko z zaufanymi serwerami. Mogą otrzymać część rozmowy. Wymagany dostęp przez CORS bez logowania.')
       form.querySelector('.close').textContent = L('Close tools','Zamknij narzędzia')
       submit.textContent = L('Connect','Połącz')
@@ -151,7 +151,7 @@ export function panel(button) {
   form.onsubmit = async e => {
     e.preventDefault()
     if (connecting) return
-    note.textContent = L('Connecting','Łączenie…')
+    note.textContent = L('Connecting…','Łączę…')
     submit.disabled = true
     const request = new AbortController()
     connecting = request
