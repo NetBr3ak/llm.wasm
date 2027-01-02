@@ -29,10 +29,11 @@
   --mono: ui-monospace, Menlo, Consolas, monospace;
   --pad: max(5vw, 50vw - 36rem);
   color-scheme: light dark;
+  background: var(--slab);
 }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
-body { position:relative; display:flex; flex-direction:column; height:100dvh; color:var(--ink); background:var(--slab); accent-color:var(--accent); font: 1rem/1.5 system-ui; overflow-wrap:anywhere }
+body { position:relative; display:flex; flex-direction:column; container-type:size; height:100dvh; color:var(--ink); accent-color:var(--accent); font: 1rem/1.5 system-ui; overflow-wrap:anywhere }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 header, footer, nav, #state, #ideas { display:flex; flex-wrap:wrap; align-items:center; gap:1.25rem }
 header, footer { padding: .6rem var(--pad); font: .9rem var(--mono) }
@@ -47,7 +48,7 @@ a { color:inherit; line-height:max(24px,1.8em); text-underline-offset:.2em }
 footer a:focus-visible { outline-color:currentColor }
 #figure { margin-right:auto }
 main { flex:1; display:flex; flex-direction:column }
-#scroll { overflow:auto; flex:1; min-height:min(11rem,36dvh); container-type:size; display:flex; flex-direction:column; padding:0 var(--pad) }
+#scroll { overflow:auto; flex:1; min-height:min(11rem + 100cqh - 100dvh,36dvh); display:flex; flex-direction:column; container-type:size; padding:0 var(--pad) }
 #scroll:focus-visible { outline-offset:-3px }
 #hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:1.5rem }
 #intro { width:42% }
@@ -104,7 +105,7 @@ summary { line-height:2.25rem; width: fit-content; cursor: pointer; }
 .forgotten { padding: 1rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .caret { display: inline-block; width: .55em; height: 1em; margin-left: .2em; background: var(--accent); vertical-align: -.15em; }
 
-textarea { field-sizing:content; flex: 1 1 16rem; min-width: 0; max-height: min(12rem, 30svh); padding: 12px; border: 0; background: none; color: inherit; font: inherit; resize: none; }
+textarea { field-sizing:content; flex: 1 1 16rem; min-width: 0; max-height: min(12rem, 30cqh); padding: 12px; border: 0; background: none; color: inherit; font: inherit; resize: none; }
 :is(#load, #send) { flex: 1 0 min(10rem,100%); padding-inline: .75rem; }
 #attachment { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; }
 #preview { height: 4rem; width: 4rem; margin: 0; }
@@ -146,13 +147,13 @@ label:has(:disabled) { color: var(--muted); }
   #ideas button { font: .85rem system-ui; min-height:32px; text-align:left }
   #space,#status { font-family:system-ui }
 
-  header { gap:0 .3rem; padding-block:0 }
+  header { gap:.5rem; padding-block:0 }
   header > * + * { font-size:.84rem }
   #composer button { padding:.45rem; font-size:.84rem }
   #composer label { font: 600 .8rem system-ui }
 }
 header button { min-width:44px }
-header label { display:flex; align-items:center; gap:.5rem; min-height:44px }
+header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 #models span:before { content:""; display:inline-block; width:.65em; height:.65em; border:2px solid var(--line); border-radius:100%; margin-right:.45em }
 #models [aria-pressed=true] span:before { border-color:var(--accent); background:var(--accent); box-shadow:inset 0 0 0 2px var(--slab) }
 #fold { display:flex; align-items:center; height:max(32px,1.7em); min-height:0; white-space:nowrap; padding:0; margin:0 var(--pad) 1rem; text-align:left; transform-origin:top left }
@@ -185,11 +186,10 @@ body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-chi
   #load, #send { flex:none; min-width:9rem; padding-inline:1.25rem; min-height:3.4rem; font-size:1.25rem }
   #state { column-gap:1.75rem }
 }
-@media(max-height:540px) {
+@container(max-height:540px) {
   footer, #ideas, body:has(#log:not(:empty)) header { display:none }
   #slab { padding-bottom:.25rem }
-  #hero { padding:0 }
-  #attachment,#status { max-height:18dvh; overflow:auto }
+  #attachment,#status { max-height:18cqh; overflow:auto }
 }
 [data-scene=loading] #lang, body:not([data-scene=first]) label span { display:none }
 h2 { text-wrap:balance; text-box:trim-both cap alphabetic }
@@ -333,7 +333,7 @@ const dark = () => root.style.colorScheme ? root.style.colorScheme === 'dark' : 
 
 function note() {
   status.textContent = !wllama ? L('Loading…','Wczytuję…') :
-    (ready ? L('Ready. ','Gotowy. ') : '')+(!gpu ? L('Slower without a graphics chip.','Bez karty graficznej odpowiada wolniej.') : ready ? L('Runs on the graphics chip.','Liczy karta graficzna.') : '')
+    (ready ? L('Ready. ','Gotowy. ') : '')+(!gpu ? L('Runs on the processor, so it is slower.','Liczy procesor, więc wolniej.') : ready ? L('Runs on the graphics chip.','Liczy karta graficzna.') : '')
 }
 function dress() {
   theme.ariaLabel = (theme.textContent = dark() ? L('Light','Jasny') : L('Dark','Ciemny'))+L(' theme',' motyw')
@@ -1290,7 +1290,7 @@ function exchange(file) {
   choose(file)
   if (!ready) return
   collapse(true)
-  status.textContent = (attachedImage || turns.some(t=>t.image) ? L('Next chat: ','Nowa rozmowa: ') : L('Next message: ','Kolejna wiadomość: '))+model.name+(left([model])?' + '+size(left([model])):'')
+  status.textContent = (attachedImage || turns.some(t=>t.image) ? L('Next chat: ','Nowa rozmowa: ') : L('Next message: ','Kolejna wiadomość: '))+model.name+(left([model])?L(', download ',', do pobrania ')+size(left([model])):'')
 }
 async function forget() {
   sheet.hidePopover()
