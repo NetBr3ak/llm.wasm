@@ -6,11 +6,11 @@ import { use } from '../mcp.js'
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')
 
 test('the message field has a lasting label that says what Enter does before the first download', () => {
-  assert.match(html, /<label for="input" data-pl="Wiadomość">Message<span data-pl=" \(Enter pobiera model\)"> \(Enter downloads the model\)<\/span><\/label>/)
+  assert.match(html, /<label for="input">Message<span> \(Enter downloads the model\)<\/span><\/label>/)
 })
 
 test('motion has a visible switch in the header', () => {
-  assert.match(html, /<header>.*<label data-pl="Ruch">Motion<input type="checkbox" id="motion" checked><\/label>.*<\/header>/)
+  assert.match(html, /<header>.*<label>Motion<input type="checkbox" id="motion" checked><\/label>.*<\/header>/)
   assert.match(html, /body:has\(#motion:checked\) button:enabled:active/)
 })
 

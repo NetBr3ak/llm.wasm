@@ -14,8 +14,8 @@ test('the page fits 20,000 bytes with gzip', () => {
 
 test('the page loads nothing but wllama and the model', () => {
   assert.doesNotMatch(html, /\ssrc="/)
-  assert.deepEqual(html.match(/<link [^>]*>/g).filter(link => !/href="data:|rel="canonical"/.test(link)), [])
+  assert.deepEqual(html.match(/<link [^>]*>/g).filter(link => !/href="data:|rel="(?:canonical|alternate)"/.test(link)), [])
   const urls = new Set(html.match(/https?:\/\/[^\s'"`)]+/g))
   const site = 'https://netbr3ak.github.io/llm.wasm/'
-  assert.deepEqual([...urls].sort(), [`${WLLAMA}index.min.js`, `${WLLAMA}wasm/wllama.wasm`, 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.1.0/wasm/wllama.wasm', `${QWEN}Qwen3.5-4B-Q4_0.gguf`, `${SMALL}Qwen3.5-2B-Q4_0.gguf`, `${SMALL}mmproj-F16.gguf`, site, `${site}og.png`, 'https://github.com/NetBr3ak/llm.wasm', 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
+  assert.deepEqual([...urls].sort(), [`${WLLAMA}index.min.js`, `${WLLAMA}wasm/wllama.wasm`, 'https://cdn.jsdelivr.net/npm/@wllama/wllama-compat@4.1.0/wasm/wllama.wasm', `${QWEN}Qwen3.5-4B-Q4_0.gguf`, `${SMALL}Qwen3.5-2B-Q4_0.gguf`, `${SMALL}mmproj-F16.gguf`, site, `${site}pl/`, `${site}og.png`, 'https://github.com/NetBr3ak/llm.wasm', 'https://schema.org', 'http://www.w3.org/2000/svg'].sort())
 })

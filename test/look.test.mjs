@@ -25,7 +25,7 @@ test('every address of the page points at one site', () => {
 })
 
 test('the first screen says what a person can do before it names a size', () => {
-  const promise = body.indexOf('Chat with a model on your device')
+  const promise = body.indexOf('It downloads once and answers on your device')
   assert.ok(promise > 0)
   assert.ok(promise < body.search(/\d [GM]B/))
 })
