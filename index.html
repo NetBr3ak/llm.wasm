@@ -171,7 +171,7 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 .token:focus-visible { background:var(--ink); color:var(--slab) }
 @media(hover:hover) and (pointer:fine) { .token:hover { background:var(--ink); color:var(--slab) } }
 .answer:has(~ .question,~ .answer) .actions button:nth-last-child(-n+2), [aria-busy=true] .actions { display:none }
-body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-child, [data-scene=loading] #ideas, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
+body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-child, [data-scene=loading] #ideas, body:not([data-scene=first]) label span, #alert:not([hidden]) ~ * label span, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
 [data-scene=ready] #figure { min-width:8em }
 
 .versions { margin-bottom:.65rem }
@@ -189,7 +189,7 @@ body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-chi
   #slab { padding-bottom:.25rem }
   #attachment,#status { max-height:18cqh; overflow:auto }
 }
-[data-scene=loading] #lang, body:not([data-scene=first]) label span { display:none }
+[data-scene=loading] #lang { display:none }
 </style>
 </head>
 <body data-scene="first">
