@@ -22,7 +22,7 @@ The external transfer sizes below were measured with curl on 2026-12-30. Press D
 
 | File | From | Size |
 |---|---|---|
-| The page | the host, or your computer with `npm start` | 49,026 bytes (2027-01-02) |
+| The page | the host, or your computer with `npm start` | 49,053 bytes (2027-01-02) |
 | wllama `esm/index.min.js` | jsDelivr | 117,737 bytes, 29,972 sent with Brotli |
 | wllama `esm/wasm/wllama.wasm` | jsDelivr | 10,126,184 bytes, 2,289,556 sent with Brotli |
 | wllama-compat `wasm/wllama.wasm`, instead of the file above in browsers without JSPI or relaxed SIMD | jsDelivr | 16,841,276 bytes, 3,425,013 sent with Brotli |
