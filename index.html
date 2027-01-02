@@ -12,7 +12,7 @@
 <meta property="og:description" content="Chat with the language model Qwen3.5-4B in a browser tab. It runs on your own device. The first chat downloads 2.58 GB.">
 <meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","applicationCategory":"DeveloperApplication"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/"}</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
 <script>try{document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
@@ -48,22 +48,22 @@ a { color:inherit; line-height:max(24px,1.8em); text-underline-offset:.2em }
 footer a:focus-visible { outline-color:currentColor }
 #figure { margin-right:auto }
 main { flex:1; display:flex; flex-direction:column }
-#scroll { overflow:auto; flex:1; min-height:min(11rem + 100cqh - 100dvh,36dvh); display:flex; flex-direction:column; container-type:size; padding:0 var(--pad) }
+#scroll { overflow:auto; flex:1; min-height:min(11rem + 100cqh - 100dvh,36dvh); display:flex; flex-direction:column; container-type:size; padding:0 var(--pad); background:linear-gradient(var(--slab) 0 0) bottom/1px 4px repeat-x local,linear-gradient(var(--line) 0 0) bottom 1px left/1px 2px repeat-x }
 #scroll:focus-visible { outline-offset:-3px }
-#hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:1.5rem }
+#hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:min(1.5rem,5cqh) }
 #intro { width:42% }
-h2 { font: bold min(8.6vw,13vh,7rem)/.95 var(--mono); letter-spacing:-.09em; margin-left:-.03em }
-#intro p { max-width:22em; margin-top:1.5em; font-size:clamp(1rem,.8rem + .55vw,1.3rem); text-wrap:pretty }
+h2 { font: bold min(8.6vw,13vh,7rem)/.95 var(--mono); letter-spacing:-.09em; margin-left:-.03em; text-wrap:balance; text-box:trim-both cap alphabetic }
+#intro p { max-width:22em; margin-top:min(1.5em,7cqh); font-size:clamp(1rem,.8rem + .55vw,1.3rem); text-wrap:pretty }
 #intro p+p { font-size:1rem; color:var(--muted); margin-top:.75em }
-#models { flex:1; display:flex; gap:5%; align-self:stretch; transform-origin:top }
+#models { flex:1; display:flex; gap:5%; align-self:start; width:100%; transform-origin:top }
 #models button { width:47.5%; font-size:clamp(.95rem,.55rem + .8vw,1.35rem) }
-#models svg { display:block; width:100%; max-height:clamp(10rem,100cqh - 8rem,48vh); margin-bottom:1.3rem; fill:light-dark(#98d2ad,#6bd7a3); stroke:var(--slab); stroke-width:1 }
-#models text { font:bold 36px var(--mono); fill:var(--on-primary); letter-spacing:-.07em; text-anchor:middle; stroke:none }
+#models svg { display:block; width:100%; max-height:clamp(5rem,84cqh - 3.2rem,48vh); margin-bottom:min(1.3rem,3cqh); fill:light-dark(#98d2ad,#6bd7a3); stroke:var(--slab); stroke-width:1 }
+#models text { font:bold 42px var(--mono); fill:var(--on-primary); letter-spacing:-.07em; text-anchor:middle; stroke:none }
 #models [aria-pressed=false] svg { fill:light-dark(#b6cab8,#599c77) }
 
-small { display:block; font-size:.9rem; margin-top:.3rem; font-weight:400 }
+small { display:block; font:.9rem/1.35 system-ui; font-variant-numeric:tabular-nums; margin-top:.3rem }
 #log { width:min(100%,46rem); margin:0 auto 2rem; font-size:1.1rem }
-#log:empty, body:not([data-scene=ready]) #latest, body:has(#log:empty) #latest, body:has(#log:not(:empty)) :is(#ideas,#intro,#lang) { display:none }
+#log:empty, body:not([data-scene=ready]) #latest, body:has(#log:empty,[aria-expanded=true]) #latest, body:has(#log:not(:empty)) :is(#ideas,#intro,#lang) { display:none }
 #state, #ideas { row-gap:0 }
 #ideas button { color:var(--accent); font-size:.87rem; text-decoration:underline; text-underline-offset:.25em }
 #state { font:.9rem/1.5 var(--mono) }
@@ -71,7 +71,7 @@ small { display:block; font-size:.9rem; margin-top:.3rem; font-weight:400 }
 #state details { position:relative }
 #state table { width:min(22rem,90vw); position:absolute; bottom:100%; z-index:1 }
 #state table, .sheet { background:var(--slab); border:1px solid var(--line); box-shadow:0 2px 6px #002d1633,0 15px 40px #002d1644 }
-td, th { text-align:left; font-weight:400; padding:.55rem; font-variant-numeric:tabular-nums }
+td, th { text-align:left; font-weight:400; padding:.2rem .55rem; font-variant-numeric:tabular-nums }
 #state td { text-align:right; white-space:nowrap }
 #slab { position:relative; padding:0 var(--pad) 1.5rem }
 #alert { padding-block:.5rem; max-height:24vh; overflow:auto }
@@ -82,7 +82,7 @@ td, th { text-align:left; font-weight:400; padding:.55rem; font-variant-numeric:
 [data-scene=first] #send, body:not([data-scene=first]) #load:disabled, [data-scene=loading] #load:enabled ~ #send:disabled, #alert:not([hidden]) ~ #composer :is(#load,#send) { display:none }
 #latest { position:absolute; bottom:100%; right:var(--pad) }
 @media (hover:hover) and (pointer:fine) { button:hover:enabled:not(header button), a:hover, summary:hover { text-decoration:underline 2px; text-underline-offset:.2em } }
-.question { padding: 1.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: pre-wrap }
+.question { padding:1.5rem 0 .75rem; font:600 1.5rem/1.3 system-ui; white-space: pre-wrap }
 .question img, #preview { display: block; max-width: 100%; height: 12rem; object-fit: scale-down; object-position: left; margin-bottom: .5rem; }
 .prose, .thought > div { white-space: pre-wrap }
 .answer > div:not(.actions,.versions) > * + * { margin-top: 1rem; }
@@ -129,7 +129,6 @@ label:has(:disabled) { color: var(--muted); }
   #hero { flex-direction:column; gap:2rem }
   #intro { width:100% }
   #intro p { max-width:36em }
-  #models { flex:none }
   #models svg { max-height:min(44vh,100cqh - 20rem) }
 }
 @media(max-width:40rem) {
@@ -137,11 +136,12 @@ label:has(:disabled) { color: var(--muted); }
   header,footer,nav,#state,#ideas { gap:0 .8rem; font-size:.8rem }
 
   h1 { font-size:1.15rem }
-  #hero { gap:.75rem; padding:.75rem 0 }
+  #hero { gap:.75rem; align-items:start }
+  #intro { display:contents }
   textarea { flex-basis:100% }
 
-  #intro p, #intro p+p { font-size:.94rem; margin-top:.6rem }
-  #models svg { max-height:clamp(6.5rem,100cqh - 15rem,26vh); margin-bottom:.75rem }
+  #intro p, #intro p+p { font-size:.94rem; margin:0; order:1 }
+  #models svg { max-height:max(5rem,min(92cqh - 4.9rem,10rem),92cqh - 14.7rem) }
   small { font-size:.8rem }
   #slab { padding-bottom:.9rem }
   #ideas button { font: .85rem system-ui; min-height:32px; text-align:left }
@@ -156,8 +156,8 @@ header button { min-width:44px }
 header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 #models span:before { content:""; display:inline-block; width:.65em; height:.65em; border:2px solid var(--line); border-radius:100%; margin-right:.45em }
 #models [aria-pressed=true] span:before { border-color:var(--accent); background:var(--accent); box-shadow:inset 0 0 0 2px var(--slab) }
-#fold { display:flex; align-items:center; height:max(32px,1.7em); min-height:0; white-space:nowrap; padding:0; margin:0 var(--pad) 1rem; text-align:left; transform-origin:top left }
-#fold:before { content:"+"; display:inline-block; width:2rem; text-align:center }
+#fold { display:flex; align-items:center; height:max(32px,1.7em); min-height:0; white-space:nowrap; padding:0; margin:0 var(--pad) 1rem }
+#fold:before { content:"+"; width:2rem; text-align:center }
 #fold[aria-expanded=true]:before { content:"−" }
 #fold svg { margin-left:auto; width:45%; height:100%; fill:var(--primary); stroke:var(--on-primary); transform-origin:top left }
 #hero:has([hidden]):has(+ #log:not(:empty)) { display:none }
@@ -176,9 +176,7 @@ body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-chi
 
 .versions { margin-bottom:.65rem }
 @media(max-width:23rem) {
-  #intro p,#intro p+p { font-size:.875rem; line-height:1.35 }
   h1 { font-size:1rem }
-  #models svg { max-height:6rem; margin-bottom:.25rem }
   .actions button { font-size:.8rem; padding-inline:.3rem }
   .actions { gap:.25rem }
 }
@@ -192,7 +190,6 @@ body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-chi
   #attachment,#status { max-height:18cqh; overflow:auto }
 }
 [data-scene=loading] #lang, body:not([data-scene=first]) label span { display:none }
-h2 { text-wrap:balance; text-box:trim-both cap alphabetic }
 </style>
 </head>
 <body data-scene="first">
@@ -229,7 +226,7 @@ h2 { text-wrap:balance; text-box:trim-both cap alphabetic }
           <tr><th data-pl="Czas przy 100 Mb/s">Time at 100 Mb/s</th><td id="time"></td></tr>
           <tr><th data-pl="Kompresja wag">Weight compression</th><td>Q4_0</td></tr>
           <tr><th><span data-pl="Silnik wllama 4.1.0">Engine, wllama 4.1.0</span><small>jsDelivr</small></th><td>2–3 MB</td></tr>
-          <tr><th>Qwen3.5-2B<small data-pl="Tylko do obrazów">Only for images</small></th><td id="reader"></td></tr>
+          <tr><th><span data-pl="Odczyt obrazów">Image reader</span><small data-pl="Do 2B, z pierwszym obrazem">For 2B, with the first image</small></th><td>668&nbsp;MB</td></tr>
         </table>
       </details>
       <span id="space"></span>
@@ -375,28 +372,23 @@ function paint(bytes = onDevice) {
     button.onclick = () => { if (!busy && !swap.disabled && model !== file) exchange(file) }
     const svg = button.firstChild
     const [empty, full] = stack(file.parts, n)
-    svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="var(--primary)" stroke="var(--on-primary)" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1 .5 100 -50)">${size(file.bytes).replace(/(.+)\u00a0(.+)/,'<tspan x="50" y="46">$1</tspan><tspan x="50" y="82">$2</tspan>')}</text></g>`
+    svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="var(--primary)" stroke="var(--on-primary)" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1 .5 100 -50)">${size(file.bytes).replace(/(.+)\u00a0(.+)/,'<tspan x="50" y="46">$1</tspan><tspan x="50" y="84">$2</tspan>')}</text></g>`
     button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n === file.bytes ? L('Stored','Zapisany') : n ? mb(n,file.bytes) : file.name.at(-2)+L(' billion parameters',' mld parametrów')
     button.ariaLabel = size(file.bytes)+' '+file.name+', '+button.lastChild.textContent
   }
 }
 
-function session() {
-  const current = running ?? model
-  fold.innerHTML = `${current.name}<svg viewBox="0 0 ${current.bytes/12e6} 200" preserveAspectRatio="none"><path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="${stack(current.parts,current.bytes,true)[1]}"/></svg>`
-  nameFold()
-  $('session').textContent = left([current]) ? '' : current.name+L(', stored',', zapisany')
-}
-
 function offer() {
   const need = left([model])
-  load.textContent = need ? L('Download ','Pobierz ')+model.name.slice(-2)+', '+size(need) : L('Load ','Wczytaj ')+model.name
+  load.textContent = label(model)
   $('name').textContent = model.name
   input.labels[0].lastChild.hidden = !need
   $('size').textContent = size(model.bytes)
   $('time').textContent = '~'+Math.ceil(model.bytes / 750e6)+' min'
-  $('reader').textContent = size(left([SMALL, READER]) - (model === SMALL ? need : 0))
-  session()
+  const current = running ?? model
+  fold.innerHTML = `${current.name}<svg viewBox="0 0 ${current.bytes/12e6} 200" preserveAspectRatio="none"><path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="${stack(current.parts,current.bytes,true)[1]}"/></svg>`
+  nameFold()
+  $('session').textContent = left([current]) ? '' : current.name+L(', stored',', zapisany')
   $('space').textContent = (free == null || !need ? '' : need>free ? L('Does not fit. Free up ','Nie zmieści się. Zwolnij ')+size(need-free)+'.' : L('Fits. The browser can store ','Zmieści się. Przeglądarka może zapisać jeszcze ')+size(free)+L(' more.','.'))
   paint(model.bytes - left([model]))
 }
@@ -404,13 +396,13 @@ function offer() {
 const el = (tag, text, className) => Object.assign(document.createElement(tag), { textContent: text ?? '', className: className ?? '' })
 
 const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2).replace('.',pl?',':'.')}\u00a0GB`
-const label = ({ name, bytes }) => `${name} ${size(bytes)}`
+const label = file => left([file]) ? L('Download ','Pobierz ')+file.name.slice(-2)+', '+size(left([file])) : L('Load ','Wczytaj ')+file.name
 const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(file => file.url === url)?.size ?? 0)), 0)
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
 const verified = async ([url, integrity]) => URL.createObjectURL(await (await fetch(url, { integrity })).blob())
-const webkit = navigator.vendor === 'Apple Computer, Inc.' || /iPhone|iPad|iPod/.test(navigator.userAgent)
+const webkit = navigator.vendor === 'Apple Computer, Inc.'
 const firefox = /Firefox\/[0-9.]+(?:\s|$)/.test(navigator.userAgent)
 
 function engineFile() {
@@ -989,25 +981,30 @@ function failed(error) {
 
 async function change(target, mmprojUrl) {
   const previous = running, previousReader = seeing() ? MMPROJ : undefined
-  status.textContent = L('Downloading ','Pobieram ')+target.name
-  if (left(mmprojUrl ? [target, READER] : [target])) await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal }).catch(error => {
-    controller.abort()
-    throw error
-  })
-  controller.signal.throwIfAborted()
-  status.textContent = L('Loading ','Wczytuję ')+target.name
-  running = undefined
-  await loadModel(target, mmprojUrl).catch(async error => {
-    if (previous) await loadModel(previous, previousReader, new AbortController().signal)
+  try {
+    if (left(mmprojUrl ? [target, READER] : [target])) {
+      status.textContent = L('Downloading ','Pobieram ')+target.name
+      $('session').textContent = target.name
+      await wllama.modelManager.getModelOrDownload({ url: target.url, mmprojUrl }, { progressCallback: downloaded, signal: controller.signal }).catch(error => {
+        controller.abort()
+        throw error
+      })
+    }
     controller.signal.throwIfAborted()
-    throw new Error(firstLine(error))
-  })
-  controller.signal.throwIfAborted()
-  await survey()
-  session()
-  paint(model.bytes-left([model]))
-  figure.textContent = ''
-  status.textContent = L('Reading…','Czytam…')
+    status.textContent = L('Loading ','Wczytuję ')+target.name
+    running = undefined
+    await loadModel(target, mmprojUrl).catch(async error => {
+      if (previous) await loadModel(previous, previousReader, new AbortController().signal)
+      controller.signal.throwIfAborted()
+      throw new Error(firstLine(error))
+    })
+    controller.signal.throwIfAborted()
+    await survey()
+    status.textContent = L('Reading…','Czytam…')
+  } finally {
+    offer()
+    figure.textContent = ''
+  }
 }
 
 async function begin(text, image) {
@@ -1107,6 +1104,7 @@ async function loadModel(target, mmprojUrl, signal = (ready ? controller : loadi
 async function start() {
   scene('loading')
   paint()
+  $('session').textContent = model.name
   remove.disabled = swap.disabled = true
   alert.hidden = true
   status.textContent = L('Loading ','Wczytuję ')+model.name
@@ -1122,7 +1120,13 @@ async function start() {
     offer()
     if (busy) refuse('')
     swap.disabled = false
-    if (stopping) return stopped()
+    if (stopping) {
+      figure.textContent = ''
+      scroll.scrollTop = 0
+      status.textContent = L('Download stopped.','Pobieranie przerwane.')
+      load.disabled = false
+      return
+    }
     if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),L('Memory may be low. ','Może brakować pamięci. ')+firstLine(error),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
     return fail(L('Load failed.','Błąd wczytywania.'),firstLine(error),L('Retry','Ponów'),download)
   }
@@ -1143,14 +1147,6 @@ async function start() {
   setBusy(true)
   status.textContent = L('Reading…','Czytam…')
   begin(turns[0].text, turns[0].image)
-}
-
-
-function stopped() {
-  figure.textContent = ''
-  scroll.scrollTop = 0
-  status.textContent = L('Download stopped.','Pobieranie przerwane.')
-  load.disabled = false
 }
 
 function choose(next) {
@@ -1188,8 +1184,7 @@ async function askForThreads() {
     const late = new Promise(done => setTimeout(done, 3000)), registration = await Promise.race([navigator.serviceWorker.register('isolate.js'), late])
     const worker = registration?.installing ?? registration?.waiting ?? registration?.active
     if (worker && worker.state !== 'activated') await Promise.race([new Promise(done => worker.addEventListener('statechange', () => ['activated', 'redundant'].includes(worker.state) && done())), late])
-    if (worker?.state !== 'activated') return false
-    return true
+    return worker?.state === 'activated'
   } catch {
     return false
   }
@@ -1290,6 +1285,7 @@ function exchange(file) {
   choose(file)
   if (!ready) return
   collapse(true)
+  input.focus()
   status.textContent = (attachedImage || turns.some(t=>t.image) ? L('Next chat: ','Nowa rozmowa: ') : L('Next message: ','Kolejna wiadomość: '))+model.name+(left([model])?L(', download ',', do pobrania ')+size(left([model])):'')
 }
 async function forget() {
@@ -1339,7 +1335,7 @@ clear.onclick = ({ detail }) => {
   before = undefined
   input.focus()
 }
-const main = document.querySelector('main')
+const main = fold.parentNode
 sheet.onbeforetoggle = ({ newState }) => {
   if (newState !== 'closed') return
   main.inert = false

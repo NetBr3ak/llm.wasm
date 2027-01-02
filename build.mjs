@@ -11,6 +11,7 @@ const [js] = (await build({
 })).outputFiles
 const mcp = (await transform(readFileSync('mcp.js', 'utf8'), { loader: 'js', format: 'esm', minify: true })).code
 const html = page.replace(/>\s+</g, '><')
+  .replace(/<\/(?:td|th|tr|p|head|body|html)>/g, '')
   .replace(/<style>[\s\S]*?<\/style>/, () => `<style>${css}</style>`)
   .replace(/<script type="module">[\s\S]*?<\/script>/, () => `<script type="module">${js.text.trim()}</script>`)
 
