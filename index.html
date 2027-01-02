@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","description":"Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"en"}</script>
 <meta name="theme-color" content="#f4fbe7">
-<noscript><style>header label, #theme, #slab { display:none }</style></noscript>
+<noscript><style>header label, #theme, #models, #slab { display:none }</style></noscript>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
 <script>try{if(document.documentElement.lang=='en'&&localStorage['llm:lang']=='pl')location.replace('pl/');document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
@@ -149,7 +149,7 @@ textarea:focus-visible { outline:none }
   #models svg { max-height:min(44vh,100cqh - 20rem) }
 }
 @media(max-width:40rem) {
-  h1 { font-size:min(7.2vw,max(1.25rem,9cqh)) }
+  h1 { font-size:max(1.1rem,min(7.2vw,max(1.25rem,9cqh))) }
   header,footer,nav,#state,#ideas { gap:0 .8rem; font-size:.875rem }
 
   #brand { font-size:1.15rem }
@@ -421,7 +421,7 @@ const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(b
 const label = file => left([file]) ? L('Download ','Pobierz ')+file.name.slice(-2)+', '+size(left([file])) : L('Load ','Wczytaj ')+file.name
 const reason = (error, other) => {
   console.error(error)
-  return /fetch|network|load failed|input stream/i.test(error?.message) ? L('Check your connection.','Sprawdź połączenie z internetem.') : other
+  return /fetch|network|load failed|input stream|incomplete/i.test(error?.message) ? L('Check your connection.','Sprawdź połączenie z internetem.') : other
 }
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(file => file.url === url)?.size ?? 0)), 0)

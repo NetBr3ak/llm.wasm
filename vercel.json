@@ -18,6 +18,12 @@
       "dest": "/index.html.br"
     },
     {
+      "src": "/pl/",
+      "has": [{ "type": "header", "key": "accept-encoding", "value": ".*\\bbr\\b.*" }],
+      "headers": { "Content-Encoding": "br", "Content-Type": "text/html; charset=utf-8" },
+      "dest": "/pl/index.html.br"
+    },
+    {
       "src": "/mcp.js",
       "has": [{ "type": "header", "key": "accept-encoding", "value": ".*\\bbr\\b.*" }],
       "headers": { "Content-Encoding": "br", "Content-Type": "text/javascript; charset=utf-8" },
