@@ -44,6 +44,7 @@ test('each page carries only its own texts', () => {
 test('the language switch is a link, and the Polish page finds the shared files one folder up', () => {
   assert.match(pages.en, /<a id="lang" href="pl\/" hreflang="pl"/)
   assert.match(pages.pl, /<base href="\.\.\/">.*<a id="lang" href="\.\/" hreflang="en"/s)
+  assert.doesNotMatch(pages.pl, /import\(["'`]\.\//)
 })
 
 test('one-letter Polish words hold on to the next word', () => {

@@ -2,9 +2,9 @@
 
 Chat with a language model in a browser tab. The model, Qwen3.5-4B, runs on your own device. There is no account and no chat server.
 
-**[Open llm.wasm](https://netbr3ak.github.io/llm.wasm/)**. Before the first chat, the page downloads the model: 2.58 GB, or 1.21 GB for the smaller Qwen3.5-2B on a phone.
+**[Open llm.wasm](https://netbr3ak.github.io/llm.wasm/)**, or the [Polish page](https://netbr3ak.github.io/llm.wasm/pl/). Before the first chat, the page downloads the model: 2.58 GB, or 1.21 GB for the smaller Qwen3.5-2B on a phone.
 
-![AI in your browser. The 1.21 GB and 2.58 GB model files drawn side by side to scale](og.png)
+![A language model that runs in your browser, without a server. The 1.21 GB and 2.58 GB model files drawn side by side to scale](og.png)
 
 The project shows what a small model can do on a web page, with nothing to install. You can:
 
@@ -62,8 +62,8 @@ The browser downloads the engine and the models from their publishers, under the
 | Part | Publisher's page |
 |---|---|
 | Engine: wllama 4.1.0, which is llama.cpp compiled to WebAssembly | [ngxson/wllama](https://github.com/ngxson/wllama) |
-| Model: Qwen3.5-4B by Alibaba Qwen, in a 4-bit version from Unsloth | [unsloth/Qwen3.5-4B-GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) |
-| Smaller model and image reader: Qwen3.5-2B, in a 4-bit version from Unsloth | [unsloth/Qwen3.5-2B-GGUF](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) |
+| Model: Qwen3.5-4B by Alibaba Qwen, in a 4-bit version (Q4_0) from Unsloth | [unsloth/Qwen3.5-4B-GGUF](https://huggingface.co/unsloth/Qwen3.5-4B-GGUF) |
+| Smaller model and image reader: Qwen3.5-2B, in a 4-bit version (Q4_0) from Unsloth | [unsloth/Qwen3.5-2B-GGUF](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) |
 
 ## More
 

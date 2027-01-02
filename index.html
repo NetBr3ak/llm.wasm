@@ -22,7 +22,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","description":"Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"en"}</script>
 <meta name="theme-color" content="#f4fbe7">
-<noscript><style>header label, #theme, #models, #slab { display:none }</style></noscript>
+<noscript><style>header label, #theme, #models, #slab { display:none !important }</style></noscript>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
 <script>try{if(document.documentElement.lang=='en'&&localStorage['llm:lang']=='pl')location.replace('pl/');document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
@@ -64,7 +64,7 @@ main { flex:1; display:flex; flex-direction:column }
 #scroll:focus-visible { outline-offset:-3px }
 #hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:min(1.5rem,5cqh) }
 #intro { width:42% }
-h1 { font: bold min(4.2vw,7vh,3.4rem)/1.05 var(--mono); letter-spacing:-.06em; margin-left:-.03em; text-wrap:balance; text-box:trim-both cap alphabetic }
+h1 { font: bold min(4vw,7vh,3.1rem)/1.05 var(--mono); letter-spacing:-.06em; margin-left:-.03em; text-wrap:balance; text-box:trim-both cap alphabetic }
 #intro p { max-width:22em; margin-top:min(1.5em,7cqh); font-size:clamp(1rem,.8rem + .55vw,1.3rem); text-wrap:pretty }
 #intro p+p { font-size:1rem; color:var(--muted); margin-top:.75em }
 #models { flex:1; display:flex; gap:5%; align-self:start; width:100%; transform-origin:top }
@@ -229,8 +229,8 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
         <noscript><p data-pl="Włącz JavaScript, aby pobrać model i zacząć rozmowę.">Turn on JavaScript to download the model and chat.</p></noscript>
       </div>
       <div id="models">
-        <button id="little" aria-pressed="false"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-2B</span><small></small></button>
-        <button id="big" aria-pressed="true"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-4B</span><small></small></button>
+        <button id="little" aria-pressed="false"><svg viewBox="0 0 202 318"></svg><span>Qwen3.5-2B</span><small></small></button>
+        <button id="big" aria-pressed="true"><svg viewBox="0 0 202 318"></svg><span>Qwen3.5-4B</span><small></small></button>
       </div>
     </div>
     <div id="log" role="log"></div>
@@ -1390,7 +1390,7 @@ motion.onchange = () => store('still',still = motion.checked ? '' : 1)
 let broken
 tools.onclick = () => {
   tools.disabled = true
-  import('./mcp.js').then(module => {
+  import(new URL('mcp.js',document.baseURI)).then(module => {
     mcp = module
     tools.onclick = null
     if (status.textContent === broken) status.textContent = ''

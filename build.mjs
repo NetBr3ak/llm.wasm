@@ -12,7 +12,7 @@ function script(polish) {
   if (/\bL\(/.test(code)) throw Error('L takes two plain strings')
   return build({
     stdin: { contents: code, resolveDir: '.', loader: 'js' },
-    bundle: true, format: 'esm', minify: true, charset: 'utf8', write: false, external: ['./mcp.js'],
+    bundle: true, format: 'esm', minify: true, charset: 'utf8', write: false,
     mangleProps: /^(nodes?|versions|tail|calls|reasoning|thought|writing|folded|looped|speed|frame|mark|parts|reader|base|question|box|table|rule|depth|image|author|bytes|model|request|tokens|turn|number)$/,
   })
 }
