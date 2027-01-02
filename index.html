@@ -25,25 +25,25 @@
   --line: light-dark(#738a74, #709b80);
   --accent: light-dark(#175139, #cff367);
   --on: light-dark(#ffffff, #042d1b);
-  --lime: #cff367;
-  --forest: #042d1b;
+  --primary: #cff367;
+  --on-primary: #042d1b;
   --mono: ui-monospace, Menlo, Consolas, monospace;
-  --pad: max(5vw, (100vw - 72rem)/2);
+  --pad: max(5vw, 50vw - 36rem);
   color-scheme: light dark;
 }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
-body { position:relative; display:flex; flex-direction:column; height:100dvh; color:var(--ink); background:var(--ground); font: 1rem/1.5 system-ui; overflow-wrap:anywhere }
+body { position:relative; display:flex; flex-direction:column; height:100dvh; color:var(--ink); background:var(--ground); accent-color:var(--accent); font: 1rem/1.5 system-ui; overflow-wrap:anywhere }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 header, footer, #state, #ideas { display:flex; flex-wrap:wrap; align-items:center; gap:1.25rem }
 header, footer { padding: .6rem var(--pad); font: .9rem var(--mono) }
 h1 { margin-right:auto; font-size:1.55rem; letter-spacing:-.06em }
 h1 svg { width:1.15em; vertical-align:middle; margin-right:.4em; color:var(--accent) }
 button { min-height:2.75rem; padding:.45rem 1rem; border:0; border-radius:0; background:var(--sunken); color:inherit; font:600 .94rem/1.35 var(--mono); cursor:pointer }
-@media(prefers-reduced-motion:no-preference) { button:enabled:active { scale:.97 } }
+@media(prefers-reduced-motion:no-preference) { body:has(#motion:checked) button:enabled:active:not(:focus-visible) { scale:.97 } }
 button:disabled, small, #state { color:var(--muted); cursor:default }
 header button, #ideas button, #models button { background:none; padding:0 }
-footer { background:var(--lime); color:var(--forest); padding-bottom:max(.6rem,env(safe-area-inset-bottom)) }
+footer { background:var(--primary); color:var(--on-primary); padding-bottom:max(.6rem,env(safe-area-inset-bottom)) }
 a { color:inherit; line-height:max(24px,1.8em); text-underline-offset:.2em }
 footer a:focus-visible { outline-color:currentColor }
 #figure { margin-right:auto }
@@ -58,7 +58,7 @@ h2 { font: bold clamp(4rem, 1rem + 7vw, 8rem)/.95 var(--mono); letter-spacing:-.
 #models { flex:1; display:flex; gap:5%; align-self:stretch; transform-origin:top }
 #models button { width:47.5%; font-size:clamp(.95rem,.55rem + .8vw,1.35rem) }
 #models svg { display:block; width:100%; max-height:clamp(10rem,100vh - 24rem,48vh); margin-bottom:1.3rem; fill:light-dark(#98d2ad,#6bd7a3); stroke:var(--ground); stroke-width:1 }
-#models text { font:bold 52px var(--mono); fill:var(--forest); letter-spacing:-.07em; stroke:none }
+#models text { font:bold 52px var(--mono); fill:var(--on-primary); letter-spacing:-.07em; stroke:none }
 #models [aria-pressed=false] svg { fill:light-dark(#b6cab8,#599c77) }
 
 small { display:block; font-size:.9rem; margin-top:.3rem; font-weight:400 }
@@ -70,21 +70,21 @@ small { display:block; font-size:.9rem; margin-top:.3rem; font-weight:400 }
 #status:empty { display:none }
 #state details { position:relative }
 #state table { background:var(--slab); width:min(22rem,90vw); position:absolute; bottom:100%; border:1px solid; z-index:1 }
-summary { line-height:2.25rem }
-td, th { text-align:left; font-weight:400; padding:.55rem }
-td { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums }
+#state table, .sheet { box-shadow:0 2px 6px #002d1633,0 15px 40px #002d1644 }
+td, th { text-align:left; font-weight:400; padding:.55rem; font-variant-numeric:tabular-nums }
+#state td { text-align:right; white-space:nowrap }
 #slab { position:relative; padding:0 var(--pad) 1.5rem }
 #alert { padding-block:.5rem; max-height:24vh; overflow:auto }
 #alert p { margin-bottom:.4em }
 #alert button { min-height:2rem }
-progress { width:100%; accent-color:var(--accent); height:5px; display:block }
-:is([data-scene=first] #load, #send, #latest, #alert button):enabled { background:var(--lime); color:var(--forest); border:1px solid var(--forest) }
+progress { width:100%; height:5px; display:block }
+:is([data-scene=first] #load, #send, #latest, #alert button):enabled { background:var(--primary); color:var(--on-primary); border:1px solid var(--on-primary) }
 [data-scene=first] #send, body:not([data-scene=first]) #load:disabled, [data-scene=loading] #load:enabled ~ #send:disabled, #alert:not([hidden]) ~ #composer :is(#load,#send) { display:none }
 #latest { position:absolute; bottom:100%; right:var(--pad) }
 @media (hover:hover) and (pointer:fine) { button:hover:enabled:not(header button), a:hover, summary:hover { text-decoration:underline 2px; text-underline-offset:.2em } }
 .question { padding: 1.5rem 0 .75rem; font-size: 1.5rem; line-height: 1.3; font-weight: 600; white-space: pre-wrap }
 .question:first-child { padding-top: 0; }
-.question img, #preview { display: block; max-width: 100%; max-height: 12rem; margin-bottom: .5rem; }
+.question img, #preview { display: block; max-width: 100%; height: 12rem; object-fit: scale-down; object-position: left; margin-bottom: .5rem; }
 .prose, .thought > div { white-space: pre-wrap }
 .answer > div:not(.actions,.versions) > * + * { margin-top: 1rem; }
 .prose > :is(ol, ul) { margin-block: .75rem; }
@@ -94,39 +94,39 @@ progress { width:100%; accent-color:var(--accent); height:5px; display:block }
 pre, code { font: 1rem/1.5 var(--mono); background: var(--sunken); }
 hr { border: 0; border-top: 1px solid var(--line); }
 .wide { overflow-x: auto; }
-.wide :is(th, td) { padding: .5rem 1rem .5rem 0; text-align: left; white-space: normal; }
+.wide :is(th, td) { padding: .5rem 1rem .5rem 0; }
 .wide th { font-weight: 600; }
+.num { text-align: right; }
 pre { padding: 1rem; overflow-x: auto; }
 code { padding: .1em .3em; }
-summary { width: fit-content; cursor: pointer; }
+summary { line-height:2.25rem; width: fit-content; cursor: pointer; }
 .thought { margin-bottom: 1rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
 .forgotten { padding: 1rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .caret { display: inline-block; width: .55em; height: 1em; margin-left: .2em; background: var(--accent); vertical-align: -.15em; }
 
 textarea { field-sizing:content; flex: 1 1 16rem; min-width: 0; max-height: min(12rem, 30svh); padding: .75rem; border: 0; background: none; color: inherit; font: inherit; resize: none; }
-::placeholder { color: var(--muted); opacity: 1; }
-textarea:focus-visible { outline: 0; }
 :is(#load, #send) { flex: 1 0 10rem; padding-inline: .75rem; }
 #attachment { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem; }
-#preview { height: 4rem; margin: 0; }
+#preview { height: 4rem; width: 4rem; margin: 0; }
 #vision { flex: 1 1 8rem; }
-@media (min-width: 48rem) { :is(#load, #send) { flex: none; min-width: 9rem; padding-inline: 1.25rem; } }
 
 #sheet:has(~ .sheet:popover-open) { visibility: hidden; }
 #sheet > :is(label,button) { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:2.9rem; padding:0; background:none; text-align:left }
-#sheet > label { font:600 .94rem/1.35 var(--mono); cursor:pointer }
+label { font:600 .94rem/1.35 var(--mono); cursor:pointer }
 #sheet button:first-child { justify-content:end; text-decoration:underline }
 #clear,#swap { border-top:1px solid var(--line) }
-input[type=checkbox] { width: 1.5rem; height: 1.5rem; accent-color: var(--accent); cursor: pointer; }
+label input { width: 1.5rem; height: 1.5rem; cursor: pointer; }
 label:has(:disabled) { color: var(--muted); }
 
 @media (forced-colors: active) { button, textarea { border: 1px solid; } #models svg { stroke:CanvasText } }
-.sheet { position:fixed; max-height:calc(100dvh - 2rem); padding:1.25rem; overflow:auto; background:var(--slab); color:inherit; inset:auto var(--pad) 1rem auto; max-width:90vw; width:27rem; box-shadow:0 2px 6px #002d1633,0 15px 40px #002d1644; border:1px solid var(--line) }
+.sheet { position:fixed; max-height:calc(100dvh - 2rem); padding:1.25rem; overflow:auto; background:var(--slab); color:inherit; inset:auto var(--pad) 1rem auto; max-width:90vw; width:27rem; border:1px solid var(--line) }
 #composer { display:flex; flex-wrap:wrap; margin-top:.5rem; background:var(--slab); padding:.4rem; border:1px solid var(--line); gap:.4rem }
 #composer > * { min-height:3rem }
-#composer:focus-within { outline:2px solid var(--accent) }
+#composer label { flex:1 0 100%; min-height:0; padding:.35rem .75rem 0; font-size:.84rem }
+:lang(pl) h2 { font-size:clamp(1.7rem,5.6vw,6.2rem) }
 @media(max-width:40rem) {
+  :lang(pl) h2 { font-size:8vw }
   header,footer,#state,#ideas { gap:0 .8rem; font-size:.8rem }
 
   h1 { font-size:1.15rem }
@@ -135,7 +135,7 @@ label:has(:disabled) { color: var(--muted); }
   h2 { font-size:clamp(2rem,9vw,4rem) }
 
   #intro p, #intro p+p { font-size:.94rem; margin-top:.6rem; max-width:none }
-  #models svg { max-height:clamp(7rem,100vh - 34rem,26vh); margin-bottom:.75rem }
+  #models svg { max-height:clamp(7rem,100vh - 37rem,26vh); margin-bottom:.75rem }
   #models small { font-size:.8rem }
   #slab { padding-bottom:.9rem }
   #ideas { justify-content:space-between }
@@ -152,12 +152,13 @@ label:has(:disabled) { color: var(--muted); }
   footer { justify-content:space-between; gap:0 .45rem }
 }
 header button { width:2.75rem }
+header label { display:flex; align-items:center; gap:.5rem; height:2.75rem }
 #models span:before { content:""; display:inline-block; width:.65em; height:.65em; border:2px solid var(--line); border-radius:100%; margin-right:.45em }
 #models [aria-pressed=true] span:before { border-color:var(--accent); background:var(--accent); box-shadow:inset 0 0 0 2px var(--ground) }
-#fold { display:flex; align-items:center; min-height:32px; height:32px; padding:0; margin:0 var(--pad) 1rem; text-align:left; background:var(--sunken); transform-origin:top left }
+#fold { display:flex; align-items:center; min-height:32px; height:32px; padding:0; margin:0 var(--pad) 1rem; text-align:left; transform-origin:top left }
 #fold:before { content:"+"; display:inline-block; width:2rem; text-align:center }
 #fold[aria-expanded=true]:before { content:"−" }
-#fold svg { margin-left:auto; width:45%; height:100%; fill:var(--lime); stroke:var(--forest); transform-origin:top left }
+#fold svg { margin-left:auto; width:45%; height:100%; fill:var(--primary); stroke:var(--on-primary); transform-origin:top left }
 #hero:has([hidden]):has(+ #log:not(:empty)) { display:none }
 #hero:has([hidden]) #intro { margin:auto; width:min(100%,46rem) }
 #fork { inset:auto; margin:0; width:fit-content; max-width:min(30rem,100vw - 2rem); padding:.8rem }
@@ -166,15 +167,14 @@ header button { width:2.75rem }
 #fork [aria-pressed=true], .versions [aria-pressed=true], .picked, .selected { box-shadow:inset 0 -4px #d72f92; background:var(--ink); color:var(--slab) }
 .token { cursor:pointer }
 :is(.picking,.hint) .token { text-decoration:underline dotted; text-underline-offset:.25em }
-.token:focus-visible, .selected { background:var(--ink); color:var(--slab) }
+.token:focus-visible { background:var(--ink); color:var(--slab) }
 @media(hover:hover) and (pointer:fine) { .token:hover { background:var(--ink); color:var(--slab) } }
 .answer:has(~ .question,~ .answer) .actions button:nth-last-child(-n+2), [aria-busy=true] .actions { display:none }
 [data-scene=ready] :is(#space,#state details), [data-scene=loading] #ideas, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
-#models path[fill="#cff367"] { stroke:var(--forest) }
 @media(max-width:27rem) {
   footer { display:grid; grid-template-columns:1fr auto }
   #figure { grid-column:1; grid-row:3 }
-  #figure:has(b:empty) { display:none }
+  [data-scene=ready] #figure { min-height:1.2em }
   footer a:first-of-type { grid-row:1; grid-column:2 }
   footer a { text-align:right }
 }
@@ -183,37 +183,38 @@ header button { width:2.75rem }
 @media(max-width:23rem) {
   #state,footer { font-size:.75rem }
   #intro p,#intro p+p { font-size:.875rem; line-height:1.35 }
-  #models svg { max-height:17vh; margin-bottom:.25rem }
+  #models svg { max-height:12vh; margin-bottom:.25rem }
+  h1 { font-size:1rem }
   .answer .actions button { font-size:.8rem; padding-inline:.3rem }
   .actions { gap:.25rem }
 }
-@media(min-width:51rem) {
-  #load, #send { min-height:3.4rem; font-size:1.05rem }
+@media(min-width:48rem) {
+  #load, #send { flex:none; min-width:9rem; padding-inline:1.25rem; min-height:3.4rem; font-size:1.25rem }
   #state { column-gap:1.75rem }
 }
 @media(max-height:540px) {
   footer, #ideas, body:has(#log:not(:empty)) header { display:none }
   #slab { padding-bottom:.25rem }
+  #hero { padding:0 }
   #attachment,#status { max-height:18dvh; overflow:auto }
 }
 .actions button { font-size:.86rem; padding:.45rem .55rem }
-[data-scene=loading] #lang { display:none }
+[data-scene=loading] #lang, body:not([data-scene=first]) label span { display:none }
 h2 { text-wrap:balance; text-box:trim-both cap alphabetic }
-:lang(pl) h2 { font-size:clamp(1.7rem,5.6vw,6.2rem) }
-@media(max-width:40rem) { :lang(pl) h2 { font-size:8vw } }
 progress:indeterminate { visibility:hidden }
 @media(min-width:40rem) and (max-width:64rem) and (orientation:portrait) {
   #hero { flex-direction:column; align-items:stretch; gap:2rem }
   #intro { width:100% }
   #intro p { max-width:36em }
   #models { flex:none }
-  #models svg { max-height:min(44vh,100vh - 36rem) }
+  #models svg { max-height:min(44vh,100vh - 42rem) }
 }
 </style>
 </head>
 <body data-scene="first">
 <header>
   <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z"/></svg>llm.wasm</h1>
+  <label data-pl="Ruch">Motion<input type="checkbox" id="motion" checked></label>
   <button id="lang" data-pl="EN">PL</button>
   <button id="theme"><svg width="18" height="18" stroke="currentColor" stroke-width="2"><circle cx="9" cy="9" r="8" fill="none"/><path fill="currentColor" d="M9 1a8 8 0 0 1 0 16Z"/></svg></button>
 </header>
@@ -227,8 +228,8 @@ progress:indeterminate { visibility:hidden }
         <p data-pl="Rozmowa zostaje w tej karcie, chyba że podłączysz serwer narzędzi. Mały model się myli.">Messages stay in this tab unless you connect a tool server. Small models make mistakes.</p>
       </div>
       <div id="models">
-        <button id="little" aria-pressed="false"><svg aria-hidden="true"></svg><span>Qwen3.5-2B</span><small>1.21 GB</small></button>
-        <button id="big" aria-pressed="true"><svg aria-hidden="true"></svg><span>Qwen3.5-4B</span><small>2.58 GB</small></button>
+        <button id="little" aria-pressed="false"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-2B</span><small>1.21 GB</small></button>
+        <button id="big" aria-pressed="true"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-4B</span><small>2.58 GB</small></button>
       </div>
     </div>
     <div id="log" role="log"></div>
@@ -256,7 +257,8 @@ progress:indeterminate { visibility:hidden }
     </div>
     <form id="composer">
       <div id="attachment" hidden><img id="preview" alt=""><span id="vision"></span><button type="button" id="detach" data-pl="Usuń obraz">Remove image</button></div>
-      <textarea id="input" rows="1" placeholder="Ask a question"></textarea>
+      <label for="input" data-pl="Wiadomość">Message<span data-pl=" (Enter pobiera model)"> (Enter downloads the model)</span></label>
+      <textarea id="input" rows="1"></textarea>
       <button type="button" id="options" popovertarget="sheet" data-pl="Opcje">Options</button>
       <button id="load" disabled>Download Qwen3.5-4B, 2.58&nbsp;GB</button>
       <button id="send" data-pl="Wyślij">Send</button>
@@ -272,12 +274,12 @@ progress:indeterminate { visibility:hidden }
   <a href="LICENSE">Apache 2.0</a>
 </footer>
 <div id="sheet" class="sheet" popover role="dialog">
-  <button popovertarget="sheet" popovertargetaction="hide" data-pl="Zamknij">Close</button>
+  <button popovertarget="sheet" popovertargetaction="hide" autofocus data-pl="Zamknij">Close</button>
   <label data-pl="Najpierw pomyśl">Think first <input type="checkbox" id="think"></label>
+  <button id="save" disabled data-pl="Zapisz rozmowę">Save chat</button>
   <button id="attach" disabled data-pl="Dodaj obraz">Add an image</button>
   <button id="tools" data-pl="Podłącz narzędzia">Connect tools</button>
   <button id="clear" aria-live="polite" disabled data-pl="Nowa rozmowa">New chat</button>
-  <button id="save" disabled data-pl="Zapisz rozmowę">Save chat</button>
   <button id="swap" disabled></button>
   <button id="remove" aria-live="polite" disabled data-pl="Usuń pliki">Delete files</button>
   <small id="facts" hidden></small>
@@ -291,8 +293,8 @@ import { candidates, continuation } from './fork.js'
 import { template } from './template.js'
 
 const $ = id => document.getElementById(id)
-const [scroll, log, number, unit, sheet, facts, theme, input, send, status, think, clear, load, swap, save, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest] =
-  'scroll log number unit sheet facts theme input send status think clear load swap save remove progress alert attach picker attachment preview vision detach latest'.split(' ').map($)
+const [scroll, log, number, unit, sheet, facts, theme, input, send, status, think, clear, load, swap, save, remove, progress, alert, attach, picker, attachment, preview, vision, detach, latest, motion, tools] =
+  'scroll log number unit sheet facts theme input send status think clear load swap save remove progress alert attach picker attachment preview vision detach latest motion tools'.split(' ').map($)
 
 const WLLAMA = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/index.min.js', 'sha384-gsf8j/S7uKa1xo9wZGzP8FEAXBhDMAGbufgRU6dpd00z+EiPr/HwoUeyEAi3dd1W']
 const WASM = ['https://cdn.jsdelivr.net/npm/@wllama/wllama@4.1.0/esm/wasm/wllama.wasm', 'sha384-fTPrE/yOX/LDzbbPAhl2pgdbnUrPuFEgZEmRPZy4MxPKCJjQ+m+0LGQr5KqXUe1z']
@@ -319,37 +321,36 @@ const FEATURES = {
 const RELAXED_SIMD = [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 0, 253, 15, 65, 0, 253, 15, 253, 128, 2, 11]
 const engine = {}
 let REMOVE,CLEAR
-let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, sure = false, busy = false, ready = false, halted = false, rounds = 0
+let model = LARGE, stored = [], running, wllama, LogLevel, mcp, answer, controller, attachedImage, gpu, loading, busy = false, ready = false, halted = false, rounds = 0
 let turns = [], selection = 0, before, editing
 
 const root = document.documentElement
-if (window.visualViewport) {
-  const update = () => {
-    if (visualViewport.scale === 1) {
-      document.body.style.height = visualViewport.height+'px'
-      document.body.style.top = visualViewport.offsetTop+'px'
-    }
+visualViewport.onresize = visualViewport.onscroll = () => {
+  if (visualViewport.scale === 1) {
+    document.body.style.height = visualViewport.height+'px'
+    document.body.style.top = visualViewport.offsetTop+'px'
   }
-  visualViewport.onresize = visualViewport.onscroll = update
 }
 const system = matchMedia('(prefers-color-scheme: dark)'), reduced = matchMedia('(prefers-reduced-motion)')
 const fold = $('fold'), lang = $('lang')
-let choice, hinted, pl = navigator.language.startsWith('pl')
+let choice, still, hinted, pl = navigator.language.startsWith('pl')
 try {
   choice = localStorage['llm:model']
+  still = localStorage['llm:still']
   pl = (localStorage['llm:lang'] ?? navigator.language).startsWith('pl')
 } catch {}
+const store = (key,value) => { try { localStorage['llm:'+key] = value } catch {} }
 const L = (en,polish) => pl ? polish : en
 const small = () => navigator.userAgentData?.mobile || /Mobi/.test(navigator.userAgent) || (navigator.deviceMemory ?? 8) < 8
 const dark = () => root.style.colorScheme ? root.style.colorScheme === 'dark' : system.matches
 
-const readyText = () => gpu ? L('Ready. Uses the graphics chip.','Gotowy. Liczy karta graficzna.') : L('Ready. Uses the processor, slower.','Gotowy. Liczy procesor, wolniej.')
+const readyText = () => gpu ? L('Ready on the GPU.','Gotowy, liczy GPU.') : L('Ready on the CPU, slower.','Gotowy, liczy CPU, wolniej.')
 const slowText = () => gpu ? '' : L('Slower replies on the processor.','Na procesorze odpowiada wolniej.')
 function dress() {
   theme.ariaLabel = theme.title = dark() ? L('Light theme','Jasny motyw') : L('Dark theme','Ciemny motyw')
 }
 function animate(node,from,duration=240) {
-  if (!reduced.matches && !document.hidden) node.animate([from,{}],{duration,easing:'cubic-bezier(.23,1,.32,1)'})
+  if (!reduced.matches && motion.checked && !document.hidden) node.animate([from,{}],{duration,easing:'cubic-bezier(.23,1,.32,1)'})
 }
 const models = $('models')
 function collapse(shut) {
@@ -385,27 +386,19 @@ function paint(bytes = onDevice) {
     button.onclick = () => { if (!busy && model !== file) swap.click() }
     const svg = button.firstChild
     const [empty, full] = stack(file.parts, n)
-    svg.setAttribute('viewBox', '0 0 202 318')
-    svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="#cff367" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1  .5 50 -7)">${file.name.slice(-2)}</text></g>`
+    svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="var(--primary)" stroke="var(--on-primary)" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1  .5 50 -7)">${file.name.slice(-2)}</text></g>`
     button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n ? `${mb(n)} / ${mb(file.bytes)} MB` : size(file.bytes)
   }
 }
 function show(value, label) {
   number.textContent = value
-  unit.textContent = label && ` ${label}`
+  unit.textContent = ' '+label
 }
 
 function session() {
   const current = running ?? model
-  fold.textContent = current.name
+  fold.innerHTML = `${current.name}<svg viewBox="0 0 ${current.bytes/12e6} 200" preserveAspectRatio="none"><path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="${stack(current.parts,current.bytes,true)[1]}"/></svg>`
   nameFold()
-  if (running) {
-    const svg = models.querySelector('svg').cloneNode()
-    svg.setAttribute('viewBox','0 0 '+running.bytes/12e6+' 200')
-    svg.setAttribute('preserveAspectRatio','none')
-    svg.innerHTML = '<path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="'+stack(running.parts,running.bytes,true)[1]+'"/>'
-    fold.append(svg)
-  }
   $('session').textContent = label(current)
 }
 
@@ -452,7 +445,7 @@ function fail(title, text, label, act) {
 }
 
 const reload = () => {
-  try { sessionStorage['llm:draft'] = input.value } catch {}
+  onpagehide = () => { try { sessionStorage['llm:draft'] = input.value } catch {} }
   location.reload()
 }
 const elsewhere = [L('Copy URL','Kopiuj adres'), ({ target }) => navigator.clipboard.writeText(location.href).then(() => { target.textContent = L('Copied','Skopiowano') }, () => { target.textContent = location.href })]
@@ -494,7 +487,7 @@ function grid(rows) {
   const table = el('table'), wide = Object.assign(el('div', '', 'wide'), { tabIndex: 0 })
   table.append(...rows.map((row, i) => {
     const line = el('tr')
-    line.append(...rows[0].map((_, j) => inline(el(i ? 'td' : 'th'), row[j] ?? '')))
+    line.append(...rows[0].map((_, j) => inline(el(i ? 'td' : 'th', '', /^.?\d\P{L}*$/u.test(rows[1]?.[j]) ? 'num' : ''), row[j] ?? '')))
     return line
   }))
   wide.append(table)
@@ -533,7 +526,7 @@ latest.onclick = () => {
 }
 
 function copyButton(text, body) {
-  const button = el('button', L('Copy','Kopiuj'), 'copy')
+  const button = el('button', L('Copy','Kopiuj'))
   button.ariaLive = 'polite'
   let timer
   button.onclick = async () => {
@@ -735,7 +728,7 @@ function render() {
     const actions = el('div', '', 'actions')
     if (text.trim()) {
       const words = tokenize(a)
-      if (!hinted && !reduced.matches) {
+      if (!hinted && motion.checked) {
         hinted = true
         body.classList.add('hint')
         setTimeout(()=>body.classList.remove('hint'),1800)
@@ -830,12 +823,8 @@ async function attachImage(file) {
   }
   try {
     const bitmap = await createImageBitmap(file)
-    if (selection !== current) {
-      bitmap.close()
-      return
-    }
     const scale = Math.min(1, IMAGE_EDGE / Math.max(bitmap.width, bitmap.height))
-    const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)))
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale) || 1, Math.round(bitmap.height * scale) || 1)
     canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
     const image = await canvas.convertToBlob()
@@ -957,7 +946,7 @@ async function ask() {
     const limit = think.checked ? THINKING_ANSWER : ANSWER
     const room = CONTEXT - limit - await measure(tools ? SYSTEM + JSON.stringify(tools) : SYSTEM)
     const kept = oldestKept(turns.map(turn => turn.tokens), room)
-    if (kept < 0 && turns.at(-1).messages.length > 1) return full()
+    if (kept < 0 && turns.at(-1).messages.length > 1) return ended(L('Tool results too long.','Za długie wyniki narzędzi.'))
     if (kept < 0) return refuse(L('Shorten message: ','Skróć wiadomość: ')+turns.at(-1).tokens+' / '+room)
     if (kept) forgetBefore(turns[kept])
     else log.querySelector('.forgotten')?.remove()
@@ -1003,10 +992,6 @@ async function generate(request, parent, parts=[]) {
     setBusy(false)
     status.textContent = firstLine(error)
   }
-}
-
-function full() {
-  ended(L('Tool results too long.','Za długie wyniki narzędzi.'))
 }
 
 function failed(error) {
@@ -1164,7 +1149,7 @@ async function start() {
     if (busy) refuse('')
     swap.disabled = false
     if (stopping) return stopped()
-    if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),L('The device may be short of memory. ','Urządzenie może mieć za mało pamięci. ')+firstLine(error),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
+    if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),L('Memory may be low. ','Może brakować pamięci. ')+firstLine(error),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
     return fail(L('Load failed.','Błąd wczytywania.'),firstLine(error),L('Retry','Ponów'),download)
   }
   loading = undefined
@@ -1199,9 +1184,7 @@ function stopped() {
 function choose(next) {
   model = next
   offer()
-  try {
-    localStorage['llm:model'] = next.name
-  } catch {}
+  store('model',next.name)
 }
 
 async function download() {
@@ -1234,29 +1217,23 @@ async function askForThreads() {
     const worker = registration?.installing ?? registration?.waiting ?? registration?.active
     if (worker && worker.state !== 'activated') await Promise.race([new Promise(done => worker.addEventListener('statechange', () => ['activated', 'redundant'].includes(worker.state) && done())), late])
     if (worker?.state !== 'activated') return false
-    const keepDraft = () => { sessionStorage['llm:draft'] = input.value }
-    keepDraft()
-    addEventListener('pagehide', keepDraft, { once: true })
     return true
   } catch {
     return false
   }
 }
 
-function takeDraft() {
-  try {
-    input.value ||= sessionStorage['llm:draft'] ?? ''
-    delete sessionStorage['llm:draft']
-  } catch {}
-}
-
 async function boot() {
   let module
+  status.textContent = L('Loading…','Wczytuję…')
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
   if (missing) return fail(L('Try another browser.','Użyj innej przeglądarki.'),'WebAssembly: '+missing,...elsewhere)
   gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
   if (!gpu && await askForThreads()) return reload()
-  takeDraft()
+  try {
+    input.value ||= sessionStorage['llm:draft'] ?? ''
+    delete sessionStorage['llm:draft']
+  } catch {}
   free = await navigator.storage?.estimate?.().then(d=>d.quota-d.usage).catch(()=>{})
   if(small()) model=SMALL
   offer()
@@ -1291,8 +1268,7 @@ $('composer').onsubmit = e => {
   status.textContent = L('Stopping…','Zatrzymuję…')
   loading.abort()
 }
-load.onclick = e => { if (e.detail > 1) e.preventDefault() }
-for (const button of [load, remove, clear]) button.addEventListener('keydown', e => { if (e.repeat && e.key === 'Enter') e.preventDefault() })
+load.onclick = send.onclick = e => { if (e.detail > 1) e.preventDefault() }
 input.onkeydown = e => {
   if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return
   e.preventDefault()
@@ -1301,15 +1277,18 @@ input.onkeydown = e => {
   else if (document.body.dataset.scene === 'first') load.click()
   else submit()
 }
-addEventListener('keydown', e => { if (e.key === 'Escape' && !document.querySelector(':popover-open')) { if (busy && ready) stop(); else if (loading) load.click() } })
+onkeydown = e => {
+  if (e.repeat && e.key === 'Enter' && e.target.localName === 'button') e.preventDefault()
+  if (e.key === 'Escape' && !document.querySelector(':popover-open')) { if (busy && ready) stop(); else if (loading) load.click() }
+}
 input.onpaste = e => {
   const file = [...e.clipboardData.files].find(file => file.type.startsWith('image/'))
   if (!file) return
   e.preventDefault()
   attachImage(file)
 }
-addEventListener('dragover', e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() })
-addEventListener('drop', e => {
+ondragover = e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault() }
+ondrop = e => {
   if (!e.dataTransfer.types.includes('Files')) return
   e.preventDefault()
   if (e.dataTransfer.files.length > 1) {
@@ -1317,7 +1296,7 @@ addEventListener('drop', e => {
     return
   }
   attachImage(e.dataTransfer.files[0])
-})
+}
 attach.onclick = () => picker.click()
 picker.onchange = () => {
   sheet.hidePopover()
@@ -1329,11 +1308,10 @@ detach.onclick = () => {
   input.focus()
 }
 $('ideas').onclick = ({ target }) => {
-  const prompt = target.closest('button')?.textContent
-  if (!prompt) return
+  if (target === $('ideas')) return
+  const prompt = target.textContent
   const example = [...$('ideas').children].some(button => button.textContent === input.value)
-  if (example) input.value = ''
-  input.setRangeText(input.value ? '\n\n' + prompt : prompt, input.value.length, input.value.length, 'end')
+  input.value = input.value && !example ? input.value+'\n\n'+prompt : prompt
   input.focus()
 }
 swap.onclick = () => {
@@ -1357,8 +1335,7 @@ async function forget() {
 }
 remove.onclick = ({ detail }) => {
   if (detail > 1) return
-  if (sure) return forget()
-  sure = true
+  if (remove.textContent !== REMOVE) return forget()
   remove.textContent = L('Delete chat & files? ','Usunąć czat i pliki? ')+size(stored.reduce((sum,f)=>sum+f.size,0))
 }
 save.onclick = () => {
@@ -1396,7 +1373,6 @@ const main = document.querySelector('main')
 sheet.onbeforetoggle = ({ newState }) => {
   if (newState !== 'closed') return
   main.inert = false
-  sure = false
   remove.textContent = REMOVE
   clear.textContent = CLEAR
 }
@@ -1407,19 +1383,25 @@ sheet.ontoggle = ({ newState }) => {
 theme.onclick = () => {
   root.style.colorScheme = dark() ? 'light' : 'dark'
   dress()
-  try {
-    localStorage['llm:theme'] = root.style.colorScheme
-  } catch {}
+  store('theme',root.style.colorScheme)
 }
 system.onchange = dress
+motion.onchange = () => store('still',still = motion.checked ? '' : 1)
+;(reduced.onchange = () => { motion.checked = !(motion.disabled = reduced.matches) && !still })()
 
-$('tools').addEventListener('click', () => import('./mcp.js').then(module => {
-  mcp = module
-  mcp.panel($('tools'))
-}, error => {
-  sheet.hidePopover()
-  status.textContent = L('Reload for tools. ','Odśwież narzędzia. ')+firstLine(error)
-}), { once: true })
+tools.onclick = () => {
+  tools.disabled = true
+  import('./mcp.js').then(module => {
+    mcp = module
+    tools.onclick = null
+    tools.disabled = false
+    mcp.panel(tools)
+  }, error => {
+    tools.disabled = false
+    sheet.hidePopover()
+    status.textContent = L('Tools did not load. Try again. ','Narzędzia się nie wczytały. Spróbuj ponownie. ')+firstLine(error)
+  })
+}
 
 const title = document.title
 function translate() {
@@ -1434,7 +1416,6 @@ function translate() {
   }
   root.lang = L('en','pl')
   document.title = L(title,'llm.wasm | Czat w przeglądarce')
-  input.placeholder = input.ariaLabel = L('Ask a question','Zadaj pytanie')
   sheet.ariaLabel = L('Options','Opcje')
   $('composer').ariaLabel = L('Chat','Czat')
   log.ariaLabel = L('Conversation','Rozmowa')
@@ -1448,7 +1429,7 @@ function translate() {
 }
 lang.onclick = () => {
   pl = !pl
-  try { localStorage['llm:lang'] = L('en','pl') } catch {}
+  store('lang',L('en','pl'))
   if (!alert.hidden) return reload()
   translate()
   if (wllama) status.textContent = ready ? readyText() : slowText()
