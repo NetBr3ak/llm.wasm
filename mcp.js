@@ -5,7 +5,7 @@ export const tools = () => servers.flatMap(server => server.tools)
 const RESULT_CHARS = 4000
 const TOOLS_CHARS = 8000
 const PAGES = 20
-const ARGUMENT_CHARS = 120
+const ARGUMENT_CHARS = 60
 let lastId = 0
 
 async function rpc(server, method, params, signal) {
@@ -91,7 +91,7 @@ const STYLE = `
 #mcp label { font-weight: 600; }
 #mcp div { display: flex; margin-top: 1rem; }
 #mcp input { flex: 1 1 0; min-width: 0; padding: .5rem 1rem; border: 0; border-bottom: 2px solid var(--muted); border-radius: 0; background: var(--sunken); color: inherit; font: inherit; }
-#mcp input:focus-visible { outline: 0; border-color: var(--accent); }
+#mcp ::placeholder { color: var(--muted); opacity: 1; }
 #mcp div button { background: var(--accent); color: var(--on); }
 #mcp output { margin-bottom: 1rem; }
 #mcp p { margin: 1rem 0; color: var(--muted); }
@@ -106,7 +106,7 @@ export async function use(calls, signal) {
   const results = await Promise.all(calls.map(call => run(call, signal).catch(error => L('Error: ','Błąd: ')+error.message)))
   const note = document.createElement('details'), summary = document.createElement('summary')
   note.className = 'tool'
-  summary.textContent = L('Used ','Użyto ')+`${calls.map(({ function: { name, arguments: json } }) => `${name} ${json.length > ARGUMENT_CHARS ? `${json.slice(0, ARGUMENT_CHARS)}…` : json}`).join(', ')}`
+  summary.textContent = L('Used ','Użyto ')+`${calls.map(({ function: { name, arguments: json } }) => `${name} ${json.length > 2 * ARGUMENT_CHARS ? `${json.slice(0, ARGUMENT_CHARS)}…${json.slice(-ARGUMENT_CHARS)}` : json}`).join(', ')}`
   note.append(summary, ...results.map(result => Object.assign(document.createElement('pre'), { textContent: result, tabIndex: 0 })))
   return { results, note }
 }
@@ -146,6 +146,8 @@ export function panel(button) {
     item.append(remove)
     return item
   }))
+  field.onblur = () => { if (!field.validity.valid && field.value) note.textContent = L('The address must start with https:// or http://','Adres musi zaczynać się od https:// lub http://') }
+  field.oninput = () => { if (!connecting) note.textContent = '' }
   form.onsubmit = async e => {
     e.preventDefault()
     if (connecting) return
