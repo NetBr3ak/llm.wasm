@@ -171,7 +171,7 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 .token:focus-visible { background:var(--ink); color:var(--slab) }
 @media(hover:hover) and (pointer:fine) { .token:hover { background:var(--ink); color:var(--slab) } }
 .answer:has(~ .question,~ .answer) .actions button:nth-last-child(-n+2), [aria-busy=true] .actions { display:none }
-body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-child, [data-scene=loading] #ideas, body:not([data-scene=first]) label span, #alert:not([hidden]) ~ * label span, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
+#space:empty, body:not([data-scene=first]) #space, [data-scene=ready] #state details:first-child, [data-scene=loading] #ideas, body:not([data-scene=first]) label span, #alert:not([hidden]) ~ * label span, #alert:not([hidden]) ~ :is(#ideas,#state) { display:none }
 [data-scene=ready] #figure { min-width:8em }
 
 .versions { margin-bottom:.65rem }
@@ -373,8 +373,8 @@ function paint(bytes = onDevice) {
     const svg = button.firstChild
     const [empty, full] = stack(file.parts, n)
     svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="var(--primary)" stroke="var(--on-primary)" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1 .5 100 -50)">${size(file.bytes).replace(/(.+)\u00a0(.+)/,'<tspan x="50" y="46">$1</tspan><tspan x="50" y="84">$2</tspan>')}</text></g>`
-    button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n === file.bytes ? L('Stored','Zapisany') : n ? mb(n,file.bytes) : file.name.at(-2)+L(' billion parameters',' mld parametrów')
-    button.ariaLabel = size(file.bytes)+' '+file.name+', '+button.lastChild.textContent
+    button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n === file.bytes ? L('Stored','Zapisany') : n ? mb(n,file.bytes) : ''
+    button.ariaLabel = size(file.bytes)+' '+file.name+(button.lastChild.textContent && ', '+button.lastChild.textContent)
   }
 }
 
@@ -389,7 +389,7 @@ function offer() {
   fold.innerHTML = `${current.name}<svg viewBox="0 0 ${current.bytes/12e6} 200" preserveAspectRatio="none"><path transform="matrix(0 1 1 0 0 0)" vector-effect="non-scaling-stroke" d="${stack(current.parts,current.bytes,true)[1]}"/></svg>`
   nameFold()
   $('session').textContent = left([current]) ? '' : current.name+L(', stored',', zapisany')
-  $('space').textContent = (free == null || !need ? '' : need>free ? L('Does not fit. Free up ','Nie zmieści się. Zwolnij ')+size(need-free)+'.' : L('Fits. The browser can store ','Zmieści się. Przeglądarka może zapisać jeszcze ')+size(free)+L(' more.','.'))
+  $('space').textContent = need && need>free ? L('Does not fit. Free up ','Nie zmieści się. Zwolnij ')+size(need-free)+'.' : ''
   paint(model.bytes - left([model]))
 }
 
