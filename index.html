@@ -15,9 +15,14 @@
 <meta property="og:url" content="https://netbr3ak.github.io/llm.wasm/" data-pl="https://netbr3ak.github.io/llm.wasm/pl/">
 <meta property="og:title" content="Run an LLM in your browser, no server | llm.wasm" data-pl="Czat AI w przeglądarce, bez serwera | llm.wasm">
 <meta property="og:description" content="Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0." data-pl="Rozmawiaj z modelem Qwen3.5 w karcie przeglądarki. Działa na Twoim urządzeniu po jednym pobraniu 1,21 lub 2,58 GB. Otwarty kod, Apache 2.0.">
-<meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png">
+<meta property="og:image" content="https://netbr3ak.github.io/llm.wasm/og.png" data-pl="https://netbr3ak.github.io/llm.wasm/og-pl.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A language model that runs in your browser, without a server. Two model files: 1.21 GB and 2.58 GB." data-pl="Model językowy działa w Twojej przeglądarce, bez serwera. Dwa pliki modeli: 1,21 GB i 2,58 GB.">
 <meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"llm.wasm","url":"https://netbr3ak.github.io/llm.wasm/","description":"Chat with Qwen3.5 in a browser tab. The model runs on your device after one download of 1.21 or 2.58 GB. Open source, Apache 2.0.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"en"}</script>
+<meta name="theme-color" content="#f4fbe7">
+<noscript><style>header label, #theme, #slab { display:none }</style></noscript>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%23175139' d='M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z'/></svg>">
 <script>try{if(document.documentElement.lang=='en'&&localStorage['llm:lang']=='pl')location.replace('pl/');document.documentElement.style.colorScheme=localStorage['llm:theme']||''}catch{}</script>
 <style>
@@ -35,6 +40,7 @@
   --pad: max(5vw, 50vw - 36rem);
   color-scheme: light dark;
   background: var(--slab);
+  font-size: clamp(100%, min(1.111vw, 1.9vh), 150%);
 }
 * { box-sizing: border-box; margin: 0 }
 [hidden] { display: none !important }
@@ -42,12 +48,13 @@ body { position:relative; display:flex; flex-direction:column; container-type:si
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
 header, footer, nav, #state, #ideas { display:flex; flex-wrap:wrap; align-items:center; gap:1.25rem }
 header, footer { padding: .6rem var(--pad); font: .9rem var(--mono) }
-h1 { margin-right:auto; font-size:1.55rem; letter-spacing:-.06em }
-h1 svg { width:1.15em; vertical-align:middle; margin-right:.4em; color:var(--accent) }
+#brand { margin-right:auto; font-weight:bold; font-size:1.55rem; letter-spacing:-.06em }
+#brand svg { width:1.15em; vertical-align:middle; margin-right:.4em; color:var(--accent) }
 button { min-height:44px; padding:.45rem 1rem; border:0; border-radius:0; background:var(--sunken); color:inherit; font:600 .94rem/1.35 var(--mono); cursor:pointer }
 @media(prefers-reduced-motion:no-preference) { body:has(#motion:checked) button:enabled:active:not(:focus-visible) { scale:.97 } }
 button:disabled, small, #state { color:var(--muted); cursor:default }
 header button, #ideas button, #models button { background:none; padding:0 }
+#lang { font-weight:600; line-height:44px; min-width:44px; text-align:center }
 footer { background:var(--primary); color:var(--on-primary); padding-bottom:max(.6rem,env(safe-area-inset-bottom)) }
 a { color:inherit; line-height:max(24px,1.8em); text-underline-offset:.2em }
 footer a:focus-visible { outline-color:currentColor }
@@ -57,7 +64,7 @@ main { flex:1; display:flex; flex-direction:column }
 #scroll:focus-visible { outline-offset:-3px }
 #hero { display:flex; align-items:center; margin:auto 0; gap:3%; padding-block:min(1.5rem,5cqh) }
 #intro { width:42% }
-h2 { font: bold min(8.6vw,13vh,7rem)/.95 var(--mono); letter-spacing:-.09em; margin-left:-.03em; text-wrap:balance; text-box:trim-both cap alphabetic }
+h1 { font: bold min(4.2vw,7vh,3.4rem)/1.05 var(--mono); letter-spacing:-.06em; margin-left:-.03em; text-wrap:balance; text-box:trim-both cap alphabetic }
 #intro p { max-width:22em; margin-top:min(1.5em,7cqh); font-size:clamp(1rem,.8rem + .55vw,1.3rem); text-wrap:pretty }
 #intro p+p { font-size:1rem; color:var(--muted); margin-top:.75em }
 #models { flex:1; display:flex; gap:5%; align-self:start; width:100%; transform-origin:top }
@@ -66,11 +73,11 @@ h2 { font: bold min(8.6vw,13vh,7rem)/.95 var(--mono); letter-spacing:-.09em; mar
 #models text { font:bold 42px var(--mono); fill:var(--on-primary); letter-spacing:-.07em; text-anchor:middle; stroke:none }
 #models [aria-pressed=false] svg { fill:light-dark(#b6cab8,#599c77) }
 
-small { display:block; font:.9rem/1.35 system-ui; font-variant-numeric:tabular-nums; margin-top:.3rem }
+small { display:block; font:.9rem/1.35 system-ui; font-variant-numeric:tabular-nums; margin-top:.3rem; min-height:1.35em }
 #log { width:min(100%,46rem); margin:0 auto 2rem; font-size:1.1rem }
 #log:empty, body:not([data-scene=ready]) #latest, body:has(#log:empty,[aria-expanded=true]) #latest, body:has(#log:not(:empty)) :is(#ideas,#intro,#lang) { display:none }
 #state, #ideas { row-gap:0 }
-#ideas button { color:var(--accent); font-size:.87rem; text-decoration:underline; text-underline-offset:.25em }
+#ideas button { color:var(--accent); font-size:.9rem; text-decoration:underline; text-underline-offset:.25em }
 #state { font:.9rem/1.5 var(--mono) }
 #status:empty { display:none }
 #state details { position:relative }
@@ -101,12 +108,13 @@ hr { border: 0; border-top: 1px solid var(--line); }
 .wide :is(th, td) { padding: .5rem 1rem .5rem 0; }
 .wide th { font-weight: 600; }
 .num { text-align: right; }
-pre { padding: 1rem; overflow-x: auto; }
+pre { padding: 1rem; overflow-x: auto; background:linear-gradient(var(--sunken) 0 0) right/1rem 100% no-repeat local,linear-gradient(270deg,var(--line),#0000) right/1rem 100% no-repeat,var(--sunken) }
+#log pre + button { display:block; margin-top:0; font-size:.9rem }
 code { padding: .1em .3em; }
 summary { line-height:2.25rem; width: fit-content; cursor: pointer; }
 .thought { margin-bottom: 1rem; color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
-.actions button { font-size:.86rem; padding:.45rem .55rem }
+.actions button { font-size:.9rem; padding:.45rem .55rem }
 .forgotten { padding: 1rem 0; border-top: 1px solid var(--line); color: var(--muted); }
 .caret { display: inline-block; width: .55em; height: 1em; margin-left: .2em; background: var(--accent); vertical-align: -.15em; }
 
@@ -120,42 +128,47 @@ textarea { field-sizing:content; flex: 1 1 16rem; min-width: 0; max-height: min(
 #sheet > :is(label,button) { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:2.9rem; padding:0; background:none; text-align:left }
 label { font:600 .94rem/1.35 var(--mono); cursor:pointer }
 #sheet button:first-child { justify-content:end; text-decoration:underline }
-#clear,#remove { border-top:1px solid var(--line) }
+#clear, #sheet details { border-top:1px solid var(--line) }
+#sheet summary { font:600 .94rem/2.9rem var(--mono) }
+#sheet p { margin-bottom:.75rem }
 label input { width: 1.5rem; height: 1.5rem; cursor: pointer; }
 label:has(:disabled) { color: var(--muted); }
 
 @media (forced-colors: active) { button, textarea { border: 1px solid; } #models svg { stroke:CanvasText } }
 .sheet { position:fixed; max-height:calc(100dvh - 2rem); padding:1.25rem; overflow:auto; color:inherit; inset:auto var(--pad) 1rem auto; max-width:90vw; width:27rem }
-#composer { display:flex; flex-wrap:wrap; margin-top:.5rem; padding:.4rem; border:1px solid var(--line); gap:.4rem }
+#composer { display:flex; flex-wrap:wrap; align-items:end; margin-top:.5rem; padding:.4rem; border:1px solid var(--line); gap:.4rem }
+#composer:has(textarea:focus-visible) { outline:3px solid var(--accent); outline-offset:-1px }
+textarea:focus-visible { outline:none }
 #composer > * { min-height:48px }
-#composer label { flex:1 0 100%; min-height:0; padding:.35rem .75rem 0; font-size:.84rem }
-:lang(pl) h2 { font-size:min(5.2vw,4.3rem) }
+#composer label { flex:1 0 100%; min-height:0; padding:.35rem .75rem 0; font-size:.9rem }
 @media(max-width:40rem),(max-width:64rem) and (orientation:portrait) {
   #hero { flex-direction:column; gap:2rem }
   #intro { width:100% }
+  h1 { font-size:min(6vw,3.4rem) }
   #intro p { max-width:36em }
   #models svg { max-height:min(44vh,100cqh - 20rem) }
 }
 @media(max-width:40rem) {
-  :lang(pl) h2 { font-size:6.6vw }
-  header,footer,nav,#state,#ideas { gap:0 .8rem; font-size:.8rem }
+  h1 { font-size:min(7.2vw,max(1.25rem,9cqh)) }
+  header,footer,nav,#state,#ideas { gap:0 .8rem; font-size:.875rem }
 
-  h1 { font-size:1.15rem }
+  #brand { font-size:1.15rem }
   #hero { gap:.75rem; align-items:start }
   #intro { display:contents }
   textarea { flex-basis:100% }
 
-  #intro p, #intro p+p { font-size:.94rem; margin:0; order:1 }
-  #models svg { max-height:max(5rem,min(92cqh - 4.9rem,10rem),92cqh - 14.7rem) }
-  small { font-size:.8rem }
+  #intro p { margin:0 }
+  #intro p+p { margin:0; order:1 }
+  #models svg { max-height:max(4rem,100cqh - 20.5rem) }
+  small { font-size:.875rem }
   #slab { padding-bottom:.9rem }
-  #ideas button { font: .85rem system-ui; min-height:32px; text-align:left }
+  #ideas button { font: .9rem system-ui; min-height:32px; text-align:left }
   #space,#status { font-family:system-ui }
 
   header { gap:.5rem; padding-block:0 }
-  header > * + * { font-size:.84rem }
-  #composer button { padding:.45rem; font-size:.84rem }
-  #composer label { font: 600 .8rem system-ui }
+  header > * + * { font-size:.875rem }
+  #composer button { padding:.45rem; font-size:.9rem }
+  #composer label { font: 600 .875rem system-ui }
 }
 header button { min-width:44px }
 header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
@@ -181,15 +194,16 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 
 .versions { margin-bottom:.65rem }
 @media(max-width:23rem) {
-  h1 { font-size:1rem }
-  .actions button { font-size:.8rem; padding-inline:.3rem }
+  #brand { font-size:1rem }
+  .actions button { font-size:.875rem; padding-inline:.3rem }
   .actions { gap:.25rem }
 }
 @media(min-width:48rem) {
   #load, #send { flex:none; min-width:9rem; padding-inline:1.25rem; min-height:3.4rem; font-size:1.25rem }
   #state { column-gap:1.75rem }
 }
-@container(max-height:540px) {
+@container(max-width:40rem) and (max-height:650px) { #ideas { display:none } }
+@container(max-height:560px) {
   footer, #ideas, body:has(#log:not(:empty)) header { display:none }
   #slab { padding-bottom:.25rem }
   #attachment,#status { max-height:18cqh; overflow:auto }
@@ -199,7 +213,7 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
 </head>
 <body data-scene="first">
 <header>
-  <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z"/></svg>llm.wasm</h1>
+  <span id="brand"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M0 5 10 0 20 5 10 10ZM0 7 10 12 20 7v3L10 15 0 10ZM0 12 10 17 20 12v3L10 20 0 15Z"/></svg>llm.wasm</span>
   <label data-pl="Ruch">Motion<input type="checkbox" id="motion" checked></label>
   <a id="lang" href="pl/" hreflang="pl" lang="pl" aria-label="PL Polski">PL</a>
   <button id="theme"></button>
@@ -209,13 +223,14 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
   <div id="scroll" tabindex="0">
     <div id="hero">
       <div id="intro">
-        <h2 data-pl="AI w Twojej przeglądarce.">AI in your browser.</h2>
-        <p data-pl="Czat z modelem na Twoim urządzeniu. Pobierasz go raz.">Chat with a model on your device. Download it once.</p>
+        <h1 data-pl="Model językowy działa w Twojej przeglądarce, bez serwera">A language model that runs in your browser, without a server</h1>
+        <p data-pl="Pobiera się raz i odpowiada na Twoim urządzeniu.">It downloads once and answers on your device.</p>
         <p data-pl="Rozmowa zostaje w tej karcie, dopóki nie podłączysz narzędzi. Małe modele czasem się mylą.">Messages stay in this tab unless you connect tools. Small models make mistakes.</p>
+        <noscript><p data-pl="Włącz JavaScript, aby pobrać model i zacząć rozmowę.">Turn on JavaScript to download the model and chat.</p></noscript>
       </div>
       <div id="models">
-        <button id="little" aria-pressed="false"><svg viewBox="0 0 202 318"></svg><span>Qwen3.5-2B</span><small></small></button>
-        <button id="big" aria-pressed="true"><svg viewBox="0 0 202 318"></svg><span>Qwen3.5-4B</span><small></small></button>
+        <button id="little" aria-pressed="false"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-2B</span><small></small></button>
+        <button id="big" aria-pressed="true"><svg viewBox="0 0 202 318" aria-hidden="true"></svg><span>Qwen3.5-4B</span><small></small></button>
       </div>
     </div>
     <div id="log" role="log"></div>
@@ -270,6 +285,10 @@ header label { display:flex; align-items:center; gap:.3rem; min-height:44px }
   <button id="attach" disabled data-pl="Dodaj obraz">Add an image</button>
   <button id="tools" data-pl="Podłącz narzędzia">Connect tools</button>
   <button id="clear" aria-live="polite" disabled data-pl="Nowa rozmowa">New chat</button>
+  <details>
+    <summary data-pl="Prywatność">Privacy</summary>
+    <p data-pl="Rozmowa zostaje w tej karcie i znika po jej zamknięciu. Po otwarciu strony przeglądarka pobiera silnik z cdn.jsdelivr.net, a po wybraniu „Pobierz” model z huggingface.co i hf.co. Te serwisy i GitHub, który utrzymuje stronę, widzą adres IP i typ przeglądarki, ale nie rozmowę. Podłączony serwer narzędzi dostaje to, co wyśle mu model, także fragmenty rozmowy. W przeglądarce zostają ustawienia i pliki modelu. „Usuń pliki modeli” kasuje modele.">The chat stays in this tab and is gone when you close it. On opening, your browser loads the engine from cdn.jsdelivr.net and, after you choose Download, the model from huggingface.co and hf.co. These services and GitHub, which hosts the page, see your IP address and browser type, but not the chat. A tool server that you connect receives what the model sends it, including parts of the chat. Settings and model files stay in your browser. “Delete model files” removes the models.</p>
+  </details>
   <button id="remove" aria-live="polite" disabled data-pl="Usuń pliki modeli">Delete model files</button>
 </div>
 <div id="fork" popover class="sheet" role="dialog"></div>
@@ -336,6 +355,7 @@ function note() {
 }
 function dress() {
   theme.ariaLabel = (theme.textContent = dark() ? L('Light','Jasny') : L('Dark','Ciemny'))+L(' theme',' motyw')
+  document.querySelector('[name=theme-color]').content = dark() ? '#093724' : '#f4fbe7'
 }
 function animate(node,from,duration=240) {
   if (!reduced.matches && motion.checked && !document.hidden) node.animate([from,{}],{duration,easing:'cubic-bezier(.23,1,.32,1)'})
@@ -375,7 +395,7 @@ function paint(bytes = onDevice) {
     const svg = button.firstChild
     const [empty, full] = stack(file.parts, n)
     svg.innerHTML = `<g transform="translate(1 ${267-file.bytes/12e6})"><path d="${empty}"/><path fill="var(--primary)" stroke="var(--on-primary)" d="${full}"/><path fill="#032c2266" stroke="none" d="M100 50 200 0v${file.bytes/12e6}l-100 50Z"/><path d="M0 0 100 -50 200 0 100 50Z"/><text transform="matrix(1 .5 -1 .5 100 -50)">${size(file.bytes).replace(/(.+)\u00a0(.+)/,'<tspan x="50" y="46">$1</tspan><tspan x="50" y="84">$2</tspan>')}</text></g>`
-    button.lastChild.textContent = file === LARGE && swap.hidden ? L('Needs more browser memory','Za mało pamięci przeglądarki') : n === file.bytes ? L('Stored','Zapisany') : n ? mb(n,file.bytes) : ''
+    button.lastChild.textContent = file === LARGE && swap.hidden ? L('Not enough memory','Za mało pamięci') : n === file.bytes ? L('Stored','Zapisany') : n ? mb(n,file.bytes) : ''
     button.ariaLabel = size(file.bytes)+' '+file.name+(button.lastChild.textContent && ', '+button.lastChild.textContent)
   }
 }
@@ -399,7 +419,10 @@ const el = (tag, text, className) => Object.assign(document.createElement(tag), 
 
 const size = bytes => bytes < 1e9 ? `${Math.round(bytes / 1e6)}\u00a0MB` : `${(bytes / 1e9).toFixed(2).replace('.',L('.',','))}\u00a0GB`
 const label = file => left([file]) ? L('Download ','Pobierz ')+file.name.slice(-2)+', '+size(left([file])) : L('Load ','Wczytaj ')+file.name
-const firstLine = error => String(error?.message ?? error).split('\n')[0].replace(/\.$/, '')
+const reason = (error, other) => {
+  console.error(error)
+  return /fetch|network|load failed|input stream/i.test(error?.message) ? L('Check your connection.','Sprawdź połączenie z internetem.') : other
+}
 const measure = async text => (await wllama.tokenize(text)).length + TEMPLATE
 const left = files => files.reduce((sum, { url, bytes }) => sum + Math.max(0, bytes - (stored.find(file => file.url === url)?.size ?? 0)), 0)
 const seeing = () => wllama.isModelLoaded() && wllama.supportInputModality('image')
@@ -503,8 +526,8 @@ latest.onclick = () => {
   input.focus({ preventScroll: true })
 }
 
-function copyButton(text, body) {
-  const button = el('button', L('Copy','Kopiuj'))
+function copyButton(text, body, name = L('Copy','Kopiuj')) {
+  const button = el('button', name)
   button.ariaLive = 'polite'
   let timer
   button.onclick = async () => {
@@ -516,7 +539,7 @@ function copyButton(text, body) {
       button.textContent = L('Copy selection','Skopiuj zaznaczenie')
     }
     clearTimeout(timer)
-    timer = setTimeout(() => { button.textContent = L('Copy','Kopiuj') }, 2500)
+    timer = setTimeout(() => { button.textContent = name }, 2500)
   }
   return button
 }
@@ -655,8 +678,7 @@ async function alternatives(a,i,b) {
     const result = await wllama.createChatCompletion(continuation(a.request,a.reasoning,prefix,lookup.signal,true))
     lookup.signal.throwIfAborted()
     const options = candidates(result)
-    if (!options.length) throw Error(L('No alternatives','Brak alternatyw'))
-    popup.ariaLabel = title.textContent = L('Instead of “','Zamiast „')+wordName(a.parts,i)+'”'
+    popup.ariaLabel = title.textContent = options.length ? L('Instead of “','Zamiast „')+wordName(a.parts,i)+'”' : L('No alternatives','Brak alternatyw')
     for (const value of options) {
       const button = action(wordName(a.parts,i,value),()=>{
         if (busy || !b.isConnected) return
@@ -676,7 +698,7 @@ async function alternatives(a,i,b) {
     }
   } catch (e) {
     if (e.name === 'RuntimeError') { popup.hidePopover(); return failed(e) }
-    title.textContent = firstLine(e)
+    if (!lookup.signal.aborted) title.textContent = reason(e, L('Try again.','Spróbuj ponownie.'))
   } finally {
     clearTimeout(timer)
     close.textContent = L('Close','Zamknij')
@@ -705,6 +727,7 @@ function render() {
     const actions = el('div', '', 'actions')
     if (text.trim()) {
       const words = tokenize(a)
+      for (const code of body.querySelectorAll('pre')) code.after(copyButton(code.textContent, code, L('Copy code','Kopiuj kod')))
       if (!hinted && motion.checked) {
         hinted = true
         body.classList.add('hint')
@@ -811,7 +834,7 @@ async function attachImage(file) {
     }
   } catch (error) {
     if (selection !== current) return
-    status.textContent = L('Image error: ','Błąd obrazu: ')+firstLine(error)
+    status.textContent = reason(error, L('This image cannot be read.','Nie da się odczytać tego obrazu.'))
   }
 }
 
@@ -968,12 +991,12 @@ async function generate(request, parent, parts=[]) {
     cancelAnimationFrame(answer.frame)
     swapBranch(answer,parent)
     setBusy(false)
-    status.textContent = firstLine(error)
+    status.textContent = reason(error, L('The reply failed. Try again.','Odpowiedź się nie udała. Spróbuj ponownie.'))
   }
 }
 
 function failed(error) {
-  if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? L('Stopped.','Zatrzymano.') : firstLine(error))
+  if (error.name !== 'RuntimeError') return refuse(error.name === 'AbortError' ? L('Stopped.','Zatrzymano.') : reason(error, L('The reply failed. Try again.','Odpowiedź się nie udała. Spróbuj ponownie.')))
   cancelAnimationFrame(answer?.frame)
   if (before) takeBack()
   if (answer?.writing) {
@@ -981,7 +1004,8 @@ function failed(error) {
     render()
   }
   setBusy(false)
-  fail(L('The model stopped working.','Model przestał działać.'), L('Copy what you need: a reload clears the chat. ','Skopiuj, co potrzebne: odświeżenie usunie rozmowę. ')+firstLine(error), L('Reload','Odśwież'),reload)
+  console.error(error)
+  fail(L('The model stopped working.','Model przestał działać.'), L('Copy what you need: a reload clears the chat.','Skopiuj, co potrzebne: odświeżenie usunie rozmowę.'), L('Reload','Odśwież'),reload)
 }
 
 async function change(target, mmprojUrl) {
@@ -1001,7 +1025,7 @@ async function change(target, mmprojUrl) {
     await loadModel(target, mmprojUrl).catch(async error => {
       if (previous) await loadModel(previous, previousReader, new AbortController().signal)
       controller.signal.throwIfAborted()
-      throw new Error(firstLine(error))
+      throw new Error(error?.message ?? error)
     })
     controller.signal.throwIfAborted()
     await survey()
@@ -1132,8 +1156,8 @@ async function start() {
       load.disabled = false
       return
     }
-    if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),L('Memory may be low. ','Może brakować pamięci. ')+firstLine(error),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
-    return fail(L('Load failed.','Błąd wczytywania.'),firstLine(error),L('Retry','Ponów'),download)
+    if (!left([model])) return fail(L('This model did not start.','Ten model się nie uruchomił.'),reason(error, L('Memory may be low.','Może brakować pamięci.')),model === LARGE ? label(SMALL) : L('Retry','Ponów'),()=>{choose(SMALL); download()})
+    return fail(L('Load failed.','Błąd wczytywania.'),reason(error, L('Space or memory may be low.','Może brakować miejsca lub pamięci.')),L('Retry','Ponów'),download)
   }
   loading = undefined
   load.disabled = true
@@ -1171,7 +1195,7 @@ async function download() {
       return fail($('space').textContent,small ? L('Or take the smaller model.','Albo weź mniejszy model.') : '',small?label(SMALL):L('Retry','Ponów'),()=>{if(small) choose(SMALL); download()})
     }
   } catch (error) {
-    return fail(L('Storage error','Błąd zapisu'),firstLine(error),L('Retry','Ponów'), download)
+    return fail(L('Storage error','Błąd zapisu'),reason(error, L('Leave private mode or free space.','Wyłącz tryb prywatny lub zwolnij miejsce.')),L('Retry','Ponów'), download)
   }
   alert.hidden = true
   loading = new AbortController()
@@ -1195,11 +1219,13 @@ async function askForThreads() {
   }
 }
 
+const pick = () => swap.hidden || choice === SMALL.name || !choice && (small() || left([LARGE]) && !left([SMALL])) ? SMALL : LARGE
+
 async function boot() {
   let module
   note()
   const missing = Object.keys(FEATURES).find(name => !globalThis.WebAssembly?.validate(new Uint8Array(FEATURES[name])))
-  if (missing) return fail(L('Try another browser.','Użyj innej przeglądarki.'),'WebAssembly: '+missing,...elsewhere)
+  if (missing) return fail(L('Try another browser.','Użyj innej przeglądarki.'),L('It lacks WebAssembly: ','Brakuje w niej WebAssembly: ')+missing,...elsewhere)
   gpu = !webkit && !(firefox && !WebAssembly.Suspending) && (await navigator.gpu?.requestAdapter().catch(() => null))?.features.has('shader-f16')
   if (!gpu && await askForThreads()) return reload()
   try {
@@ -1207,7 +1233,8 @@ async function boot() {
     delete sessionStorage['llm:draft']
   } catch {}
   free = await navigator.storage?.estimate?.().then(d=>d.quota-d.usage).catch(()=>{})
-  if(small()) model=SMALL
+  swap.hidden = !gpu && !crossOriginIsolated
+  model = pick()
   offer()
   try {
     module = await import(await verified(WLLAMA))
@@ -1223,8 +1250,7 @@ async function boot() {
     return fail(L('Storage error','Błąd zapisu'),L('Leave private mode or free space.','Wyłącz tryb prywatny lub zwolnij miejsce.'),...elsewhere)
   }
 
-  swap.hidden = !gpu && !crossOriginIsolated
-  model = swap.hidden || choice === SMALL.name || !choice && (small() || left([LARGE]) && !left([SMALL])) ? SMALL : LARGE
+  model = pick()
   offer()
   if (!left([model])) return start()
   note()
@@ -1301,7 +1327,7 @@ async function forget() {
     await wllama.exit()
     await wllama.cacheManager.clear()
   } catch (error) {
-    return fail(L('Removal failed.','Błąd usuwania.'),firstLine(error),L('Retry','Ponów'),forget)
+    return fail(L('Removal failed.','Błąd usuwania.'),reason(error, L('Close other tabs with this page.','Zamknij inne karty z tą stroną.')),L('Retry','Ponów'),forget)
   }
   reload()
 }
@@ -1359,7 +1385,7 @@ theme.onclick = () => {
 }
 system.onchange = dress
 motion.onchange = () => store('still',still = motion.checked ? '' : 1)
-;(reduced.onchange = () => { motion.checked = !(motion.disabled = reduced.matches) && !still })()
+;(reduced.onchange = () => { motion.checked = !(motion.parentNode.hidden = reduced.matches) && !still })()
 
 let broken
 tools.onclick = () => {
@@ -1386,6 +1412,7 @@ lang.onclick = () => {
   keepDraft()
 }
 dress()
+model = pick()
 offer()
 boot()
 </script>
