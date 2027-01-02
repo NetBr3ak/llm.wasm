@@ -1214,8 +1214,8 @@ async function boot() {
     wllama = new module.Wllama(engine, { logger: module.LoggerWithoutDebug })
     wllama.setCompat(engine)
     await survey()
-  } catch (error) {
-    return fail(L('No storage. Leave private mode.','Brak miejsca na dane. Wyłącz tryb prywatny.'),firstLine(error),...elsewhere)
+  } catch {
+    return fail(L('Storage error','Błąd zapisu'),L('Leave private mode or free space.','Wyłącz tryb prywatny lub zwolnij miejsce.'),...elsewhere)
   }
 
   swap.hidden = !gpu && !crossOriginIsolated
