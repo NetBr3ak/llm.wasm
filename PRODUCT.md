@@ -26,5 +26,5 @@ Precise, quiet, fast. The interface states facts (sizes, speeds, threads) in pla
 5. Familiar chat affordances: Enter sends, Escape stops, the field keeps focus.
 
 ## Accessibility & Inclusion
-WCAG 2.2 AA. Full keyboard path with a visible focus ring. Check both themes at 320, 390 and 1440 px with axe-core. Start with the system theme and allow a manual override. Streaming text does not flood screen readers: the log is busy while an answer is written. Follow the system reduced motion setting throughout. An error names what failed, what still works and one next step.
+WCAG 2.2 AA. Full keyboard path with a visible focus ring. Check both themes at 320, 390 and 1440 px with axe-core. Start with the system theme and allow a manual override. Streaming text does not flood screen readers: the log is busy while an answer is written. Follow the system reduced motion setting throughout and offer a visible motion switch. An error names what failed, what still works and one next step.
 
